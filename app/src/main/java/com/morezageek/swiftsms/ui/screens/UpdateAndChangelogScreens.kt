@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -63,6 +64,7 @@ fun UpdateScreen(
     onAutoCheckChange: (Boolean) -> Unit,
     onCheckNow: () -> Unit,
     onDownloadRelease: (GitHubReleaseInfo) -> Unit,
+    onOpenUrl: (String) -> Unit,
     onInstallApk: (File) -> Unit,
     onOpenChangelog: () -> Unit,
     onBack: () -> Unit
@@ -249,6 +251,17 @@ fun UpdateScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(strings.downloadAndInstall)
                                 }
+                                val fallbackUrl = release.apkDownloadUrl ?: release.htmlUrl
+                                if (fallbackUrl.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { onOpenUrl(fallbackUrl) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(if (strings.isPersian) "دانلود با مرورگر" else "Download in Browser")
+                                    }
+                                }
                             }
                         }
                     }
@@ -318,21 +331,47 @@ fun UpdateScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Text(
-                                    text = updateStatus.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Text(
+                                        text = updateStatus.message,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                                updateStatus.release?.let { failedRel ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { onDownloadRelease(failedRel) },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(if (strings.isPersian) "تلاش مجدد" else "Retry")
+                                        }
+                                        val fallbackUrl = failedRel.apkDownloadUrl ?: failedRel.htmlUrl
+                                        if (fallbackUrl.isNotBlank()) {
+                                            OutlinedButton(
+                                                onClick = { onOpenUrl(fallbackUrl) },
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(if (strings.isPersian) "مرورگر" else "Browser")
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

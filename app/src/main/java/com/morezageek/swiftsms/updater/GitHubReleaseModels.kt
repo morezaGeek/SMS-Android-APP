@@ -27,11 +27,27 @@ sealed interface UpdateStatus {
         val totalBytes: Long
     ) : UpdateStatus
     data class ReadyToInstall(val release: GitHubReleaseInfo, val apkFile: File) : UpdateStatus
-    data class Error(val message: String) : UpdateStatus
+    data class Error(val message: String, val release: GitHubReleaseInfo? = null) : UpdateStatus
 }
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v102Notes = if (isPersian) {
+            """
+            ### بهبود آپدیت درون‌برنامه‌ای و امضای دائمی نسخه ۱.۰.۲
+            - رفع خطای HTTP 400 هنگام دانلود مستقیم APK از گیتهاب (اصلاح هدرهای Redirect، استفاده از HTTP/1.1 + `Accept-Encoding: identity` و Fallback خودکار به `HttpURLConnection`)
+            - افزودن اعتبارسنجی فایل APK دانلودشده و دکمه «دانلود با مرورگر / تلاش مجدد» روی صفحه آپدیت
+            - راه‌اندازی کلید امضای دائمی (Release Keystore) در GitHub Actions تا تمام آپدیت‌های بعدی مستقیم روی نسخه فعلی بدون خطای تداخل پکیج نصب شوند
+            """.trimIndent()
+        } else {
+            """
+            ### In-App Updater Reliability & Persistent Signing in v1.0.2
+            - Fixed HTTP 400 error during in-app APK downloads from GitHub Releases (HTTP/1.1, clean cross-host redirect header stripping, `Accept-Encoding: identity`, and automatic `HttpURLConnection` fallback)
+            - Added APK archive integrity validation, Retry button, and Open in Browser fallback button on the Updates screen
+            - Configured a persistent release signing keystore in GitHub Actions so all future updates install cleanly in-place without package conflict errors
+            """.trimIndent()
+        }
+
         val v101Notes = if (isPersian) {
             """
             ### بهبودها و رفع اشکالات نسخه ۱.۰.۱
@@ -46,8 +62,8 @@ object LocalChangelogData {
             """
             ### Improvements & Fixes in v1.0.1
             - Automatic Right-to-Left (RTL) text direction & alignment for Persian/Arabic SMS messages even when the UI language is English
-            - Added Compact SIM Badge option (show only `1` / `2`) in Dual-SIM Settings for a cleaner chat and conversation list
-            - Fixed false "Not default SMS app" banner on Android 10+ / MIUI / HyperOS using `RoleManager.isRoleHeld(ROLE_SMS)`
+            - Added Compact SIM Badge option (show only 1 / 2) in Dual-SIM Settings for a cleaner chat and conversation list
+            - Fixed false "Not default SMS app" banner on Android 10+ / MIUI / HyperOS using RoleManager.isRoleHeld(ROLE_SMS)
             - Fixed Mark as Read so unread message count badges clear immediately and reliably
             - Instant one-tap Mark as Spam and Block Sender without confirmation popup dialogs
             - Set English as default app language (Persian RTL remains available in Appearance Settings)
@@ -81,6 +97,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.2",
+                title = if (isPersian) "نسخه ۱.۰.۲ — رفع خطای دانلود آپدیت و امضای دائمی" else "v1.0.2 — Updater HTTP 400 Fix & Persistent Signing",
+                body = v102Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.2",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.1",
                 title = if (isPersian) "نسخه ۱.۰.۱ — راست‌چین پیام‌های فارسی و بهبودهای کاربری" else "v1.0.1 — Auto-RTL Persian SMS, Compact SIM & Fixes",

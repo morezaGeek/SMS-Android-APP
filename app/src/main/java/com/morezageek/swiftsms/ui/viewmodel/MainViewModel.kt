@@ -514,12 +514,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _updateStatus.value = UpdateStatus.ReadyToInstall(release, result.getOrThrow())
             } else {
                 val isPersian = settings.value.isPersian
+                val reason = result.exceptionOrNull()?.localizedMessage.orEmpty()
                 _updateStatus.value = UpdateStatus.Error(
-                    if (isPersian) {
-                        "دانلود آپدیت ناموفق بود: ${result.exceptionOrNull()?.localizedMessage.orEmpty()}"
+                    message = if (isPersian) {
+                        "دانلود آپدیت ناموفق بود ($reason)"
                     } else {
-                        "Download failed: ${result.exceptionOrNull()?.localizedMessage.orEmpty()}"
-                    }
+                        "Download failed ($reason)"
+                    },
+                    release = release
                 )
             }
         }

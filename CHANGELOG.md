@@ -2,6 +2,13 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.2] - 2026-12-29
+
+### In-App Updater Reliability & Persistent Release Signing
+- **Fixed In-App APK Download `HTTP 400`**: Rewrote the updater downloader to use `HTTP/1.1` with clean cross-host redirect handling (stripping GitHub headers before reaching Azure Blob CDN), `Accept-Encoding: identity`, and an automatic `HttpURLConnection` fallback.
+- **APK Validation & Browser Fallback**: Verifies downloaded APKs are valid ZIP/APK archives before installing, and adds **Retry** + **Download in Browser** buttons on the Updates screen.
+- **Persistent Release Keystore Signing**: Configured a permanent release signing keystore in GitHub Actions Secrets so all future versions (`v1.0.2` → `v1.0.3` → `v1.1.0` ...) install directly as in-place upgrades with zero package conflict errors.
+
 ## [v1.0.1] - 2026-12-29
 
 ### Improvements & Fixes

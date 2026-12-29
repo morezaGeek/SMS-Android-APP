@@ -705,6 +705,7 @@ private fun SwiftSmsApp(
                 }
 
                 composable(Routes.UPDATES) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
                     UpdateScreen(
                         settings = settings,
                         strings = strings,
@@ -712,6 +713,15 @@ private fun SwiftSmsApp(
                         onAutoCheckChange = viewModel::setAutoCheckUpdates,
                         onCheckNow = { viewModel.checkForUpdates(silent = false) },
                         onDownloadRelease = viewModel::downloadUpdate,
+                        onOpenUrl = { url ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            }
+                        },
                         onInstallApk = onInstallApk,
                         onOpenChangelog = { navController.navigate(Routes.CHANGELOG) },
                         onBack = { navController.popBackStack() }

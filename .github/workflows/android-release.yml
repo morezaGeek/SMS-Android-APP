@@ -45,10 +45,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
-      - name: Rename Release APK
+      - name: Rename & Verify Signed Release APK
         run: |
           TAG="${GITHUB_REF_NAME:-dev}"
           cp app/build/outputs/apk/release/app-release.apk "SwiftSMS-${TAG}.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "SwiftSMS-${TAG}.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
