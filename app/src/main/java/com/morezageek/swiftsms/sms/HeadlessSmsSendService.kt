@@ -29,8 +29,14 @@ class HeadlessSmsSendService : Service() {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val defaultSim = app.simManager.getActiveSims().firstOrNull()
+                        val requestDelivery = app.preferencesRepository.getSettings().deliveryReportsEnabled
                         for (recipient in recipients) {
-                            app.smsSender.sendSms(recipient, message, defaultSim)
+                            app.smsSender.sendSms(
+                                address = recipient,
+                                body = message,
+                                sim = defaultSim,
+                                requestDeliveryReport = requestDelivery
+                            )
                         }
                     } finally {
                         stopSelf(startId)

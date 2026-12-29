@@ -243,6 +243,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeSims.value = simManager.getActiveSims()
         smsRepo.clearContactCache()
         viewModelScope.launch {
+            if (_rawConversations.value.isEmpty() && smsRepo.hasReadSmsPermission()) {
+                _isLoadingConversations.value = true
+                val cached = smsRepo.loadCachedConversations()
+                if (cached.isNotEmpty() && _rawConversations.value.isEmpty()) {
+                    _rawConversations.value = cached
+                }
+            }
             loadRawConversationsInternal()
         }
     }
@@ -250,11 +257,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun loadRawConversationsInternal() {
         if (!smsRepo.hasReadSmsPermission()) {
             _rawConversations.value = emptyList()
+            _isLoadingConversations.value = false
             return
         }
-        _isLoadingConversations.value = true
-        _rawConversations.value = smsRepo.loadConversations(emptyList())
+        if (_rawConversations.value.isEmpty()) {
+            _isLoadingConversations.value = true
+        }
+        val fresh = smsRepo.loadConversations(emptyList())
+        _rawConversations.value = fresh
         _isLoadingConversations.value = false
+        smsRepo.saveCachedConversations(fresh)
     }
 
     fun updateSearchQuery(query: String) {
@@ -352,7 +364,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendSms(address: String, body: String, sim: SimInfo?, onSent: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            val result = smsSender.sendSms(address, body, sim)
+            val result = smsSender.sendSms(
+                address = address,
+                body = body,
+                sim = sim,
+                requestDeliveryReport = settings.value.deliveryReportsEnabled
+            )
             if (result.isSuccess) {
                 val threadId = smsRepo.getOrCreateThreadId(address)
                 _activeThreadId.value = threadId
@@ -532,6 +549,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { prefsRepo.setLanguage(language) }
     fun setSimSendMode(mode: SimSendMode) = viewModelScope.launch { prefsRepo.setSimSendMode(mode) }
     fun setCompactSimBadge(compact: Boolean) = viewModelScope.launch { prefsRepo.setCompactSimBadge(compact) }
+    fun setDeliveryReportsEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setDeliveryReportsEnabled(enabled) }
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAutoCheckUpdates(enabled) }
 
     // Notification Preferences
@@ -551,10 +569,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNotificationVibrationEnabled(enabled: Boolean) = viewModelScope.launch {
         prefsRepo.setNotificationVibrationEnabled(enabled)
-        notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
+        val updated = prefsRepo.getSettings()
+        notificationManager.ensureNotificationChannel(updated)
+        if (enabled) {
+            notificationManager.previewVibration(updated.notificationVibrationPattern)
+        }
     }
 
     fun setNotificationVibrationPattern(pattern: VibrationPattern) = viewModelScope.launch {
+        notificationManager.previewVibration(pattern)
         prefsRepo.setNotificationVibrationPattern(pattern)
         notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
     }

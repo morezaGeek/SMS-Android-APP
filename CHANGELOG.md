@@ -2,6 +2,15 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.4] - 2026-12-29
+
+### Improvements & New Features
+- **Persistent On-Disk Conversation Cache + Loading State**: Added a persistent Room `cached_conversations` table (safe DB migration `1 -> 2` preserving all Spam/Block rules and SIM metadata) plus a proper loading spinner so conversations appear immediately after updating or cold-starting instead of flashing `"No messages in Inbox"`.
+- **Portrait Lock (Rotation Disabled)**: Locked `MainActivity` to portrait orientation so the screen never rotates accidentally and Android's floating rotate button no longer overlaps the bottom navigation tabs.
+- **Live Vibration Pattern Preview**: Tapping any vibration pattern (**Short**, **Normal**, **Long**, **Double**) or enabling vibration in **Notification Settings** immediately plays a one-time vibration test so you can feel each pattern live.
+- **Smooth Mark as Spam & Block Animation**: Removing a conversation via **Mark as Spam** or **Block** now fades out the row cleanly while all remaining rows smoothly glide up by one row (`LazyColumn` `animateItem`).
+- **SMS Delivery Reports Enabled by Default**: Delivery reports are now **ON by default** (toggleable in **Settings → Dual-SIM & Messaging**), fixed for Android 12–15 (`FLAG_MUTABLE` explicit `PendingIntent`s + GSM/CDMA PDU status parsing + instant `ContentObserver` UI refresh), showing crisp Sending, Sent, Delivered (`✓✓ Delivered`), and Failed indicators in chat.
+
 ## [v1.0.3] - 2026-12-29
 
 ### Bug Fixes & UI Polish

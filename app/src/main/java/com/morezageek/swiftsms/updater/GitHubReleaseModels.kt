@@ -32,6 +32,26 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v104Notes = if (isPersian) {
+            """
+            ### بهبودها و امکانات جدید نسخه ۱.۰.۴
+            - کش دائمی لیست گفتگوها در دیتابیس داخلی (Room) + نمایش نشانگر بارگذاری تا بعد از آپدیت یا اجرای مجدد، لیست پیامک‌ها فوراً نمایش داده شود و صفحه خالی نشان ندهد
+            - غیرفعال‌سازی کامل چرخش صفحه (قفل روی حالت عمودی / Portrait) و حذف دکمه مزاحم چرخش اندروید روی تب‌های پایین
+            - پخش تست ویبره یک‌باره هنگام کلیک روی هر یک از الگوهای ویبره (کوتاه، معمولی، بلند، دوضربه‌ای) در تنظیمات نوتیفیکیشن
+            - انیمیشن نرم و روان هنگام Mark as Spam یا Block: ردیف پیام با افکت محو می‌شود و بقیه گفتگوها نرم یک سطر به بالا می‌آیند
+            - فعال بودن پیش‌فرض گزارش تحویل پیامک (Delivery Reports) با رفع مشکل Android 12+ و نمایش واضح تیک دوتایی تحویل‌شده در چت (قابل تنظیم در تنظیمات دو سیم‌کارت و ارسال)
+            """.trimIndent()
+        } else {
+            """
+            ### Improvements & New Features in v1.0.4
+            - Persistent on-disk SMS conversation cache (Room DB v2 migration) + proper loading indicator so conversations appear immediately after updating or cold-starting without flashing an empty Inbox
+            - Locked app orientation to Portrait (disables rotation and hides Android's floating rotate button over bottom navigation tabs)
+            - Instant one-time vibration preview whenever you tap a vibration pattern (Short, Normal, Long, Double) in Notification Settings
+            - Smooth Mark as Spam & Block list animation: removed rows fade out cleanly while remaining conversations glide up smoothly by one row
+            - SMS Delivery Reports enabled by default (with Android 12+ mutable PendingIntent & PDU status parsing fixes, clear Delivered checkmarks in chat, and toggle in Dual-SIM & Messaging settings)
+            """.trimIndent()
+        }
+
         val v103Notes = if (isPersian) {
             """
             ### رفع باگ‌ها و بهبود سرعت نسخه ۱.۰.۳
@@ -117,6 +137,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.4",
+                title = if (isPersian) "نسخه ۱.۰.۴ — کش دائمی، گزارش تحویل (Delivery)، تست ویبره و انیمیشن اسپم" else "v1.0.4 — Persistent Cache, Delivery Reports, Vibration Test & Smooth Spam Animation",
+                body = v104Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.4",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.3",
                 title = if (isPersian) "نسخه ۱.۰.۳ — رفع باگ چت، اسپم فوری و پیش‌نمایش ثابت" else "v1.0.3 — Instant Spam, Chat Flash Fix & Pinned Preview",

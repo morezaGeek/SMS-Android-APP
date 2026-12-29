@@ -90,6 +90,7 @@ data class UserSettings(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val simSendMode: SimSendMode = SimSendMode.ASK_EVERY_TIME,
     val compactSimBadge: Boolean = true,
+    val deliveryReportsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val notificationSoundEnabled: Boolean = true,
     val notificationSoundUri: String? = null,
@@ -121,6 +122,7 @@ class PreferencesRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val SIM_SEND_MODE = stringPreferencesKey("sim_send_mode")
         val COMPACT_SIM_BADGE = booleanPreferencesKey("compact_sim_badge")
+        val DELIVERY_REPORTS_ENABLED = booleanPreferencesKey("delivery_reports_enabled")
         val NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
         val NOTIF_SOUND_ENABLED = booleanPreferencesKey("notif_sound_enabled")
         val NOTIF_SOUND_URI = stringPreferencesKey("notif_sound_uri")
@@ -166,6 +168,7 @@ class PreferencesRepository(private val context: Context) {
             simSendMode = prefs[Keys.SIM_SEND_MODE]?.let { runCatching { SimSendMode.valueOf(it) }.getOrNull() }
                 ?: SimSendMode.ASK_EVERY_TIME,
             compactSimBadge = prefs[Keys.COMPACT_SIM_BADGE] ?: true,
+            deliveryReportsEnabled = prefs[Keys.DELIVERY_REPORTS_ENABLED] ?: true,
             notificationsEnabled = prefs[Keys.NOTIF_ENABLED] ?: true,
             notificationSoundEnabled = prefs[Keys.NOTIF_SOUND_ENABLED] ?: true,
             notificationSoundUri = prefs[Keys.NOTIF_SOUND_URI]?.takeIf { it.isNotBlank() },
@@ -221,6 +224,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setCompactSimBadge(compact: Boolean) {
         context.dataStore.edit { it[Keys.COMPACT_SIM_BADGE] = compact }
+    }
+
+    suspend fun setDeliveryReportsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DELIVERY_REPORTS_ENABLED] = enabled }
     }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {

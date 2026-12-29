@@ -30,7 +30,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val isPersian = app.preferencesRepository.getSettings().isPersian
+                val currentSettings = app.preferencesRepository.getSettings()
+                val isPersian = currentSettings.isPersian
                 when (intent.action) {
                     ACTION_REPLY -> {
                         val remoteInput = RemoteInput.getResultsFromIntent(intent)
@@ -42,7 +43,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         if (replyText.isNotBlank() && address.isNotBlank()) {
                             val sim = app.simManager.getSimBySubscriptionId(subscriptionId)
                                 ?: app.simManager.getActiveSims().firstOrNull()
-                            app.smsSender.sendSms(address, replyText, sim)
+                            app.smsSender.sendSms(
+                                address = address,
+                                body = replyText,
+                                sim = sim,
+                                requestDeliveryReport = currentSettings.deliveryReportsEnabled
+                            )
                             if (threadId > 0L) app.smsRepository.markThreadAsRead(threadId)
                             showToast(context, if (isPersian) "پاسخ ارسال شد" else "Reply sent")
                         }

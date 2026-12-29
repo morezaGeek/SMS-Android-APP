@@ -3,6 +3,7 @@ package com.morezageek.swiftsms.sms
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Telephony
 import com.morezageek.swiftsms.data.model.SimInfo
 import com.morezageek.swiftsms.data.repository.SmsRepository
@@ -17,12 +18,14 @@ class SmsSender(
 ) {
     /**
      * Sends an SMS (single or multipart for Persian/Unicode/long messages) using the selected SIM.
+     * Requests carrier delivery reports by default when [requestDeliveryReport] is true.
      * Returns Result containing the saved message row ID (or -1L if not default SMS app).
      */
     suspend fun sendSms(
         address: String,
         body: String,
-        sim: SimInfo?
+        sim: SimInfo?,
+        requestDeliveryReport: Boolean = true
     ): Result<Long> = withContext(Dispatchers.IO) {
         val cleanAddress = address.trim()
         val cleanBody = body.trim()
@@ -41,31 +44,39 @@ class SmsSender(
             subscriptionId = subId,
             simSlot = resolvedSim?.slotNumber,
             simDisplayName = resolvedSim?.carrierName?.ifBlank { resolvedSim.displayName },
-            type = Telephony.Sms.MESSAGE_TYPE_OUTBOX
+            type = Telephony.Sms.MESSAGE_TYPE_OUTBOX,
+            initialStatus = if (requestDeliveryReport) Telephony.Sms.STATUS_PENDING else Telephony.Sms.STATUS_NONE
         )
 
         return@withContext try {
             val smsManager = simManager.getSmsManagerForSub(subId)
             val parts = smsManager.divideMessage(cleanBody)
 
-            val requestBase = ((smsId.takeIf { it > 0 } ?: now) and 0x7FFF).toInt()
-            val sentIntent = PendingIntent.getBroadcast(
+            // Android 12+ requires FLAG_MUTABLE on explicit SMS status PendingIntents so Telephony can attach
+            // delivery report PDU ("pdu", "format") and send errorCode extras.
+            val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+
+            val requestBase = (((smsId.takeIf { it > 0 } ?: now) and 0x3FFF).toInt()) * 64
+
+            fun createSentIntent(partIdx: Int): PendingIntent = PendingIntent.getBroadcast(
                 context,
-                requestBase * 2,
+                requestBase + partIdx * 2,
                 Intent(context, SmsStatusReceiver::class.java).apply {
                     action = SmsStatusReceiver.ACTION_SMS_SENT
                     putExtra(SmsStatusReceiver.EXTRA_SMS_ID, smsId)
                 },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                pendingFlags
             )
-            val deliveredIntent = PendingIntent.getBroadcast(
+
+            fun createDeliveredIntent(partIdx: Int): PendingIntent = PendingIntent.getBroadcast(
                 context,
-                requestBase * 2 + 1,
+                requestBase + partIdx * 2 + 1,
                 Intent(context, SmsStatusReceiver::class.java).apply {
                     action = SmsStatusReceiver.ACTION_SMS_DELIVERED
                     putExtra(SmsStatusReceiver.EXTRA_SMS_ID, smsId)
                 },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                pendingFlags
             )
 
             if (parts.size <= 1) {
@@ -73,16 +84,19 @@ class SmsSender(
                     cleanAddress,
                     null,
                     cleanBody,
-                    sentIntent,
-                    deliveredIntent
+                    createSentIntent(0),
+                    if (requestDeliveryReport) createDeliveredIntent(0) else null
                 )
             } else {
                 val sentIntents = ArrayList<PendingIntent>(parts.size)
-                val deliveredIntents = ArrayList<PendingIntent>(parts.size)
+                val deliveredIntents = if (requestDeliveryReport) {
+                    ArrayList<PendingIntent>(parts.size)
+                } else {
+                    null
+                }
                 repeat(parts.size) { idx ->
-                    // Track final part status on the stored SMS row
-                    sentIntents.add(if (idx == parts.lastIndex) sentIntent else sentIntent)
-                    deliveredIntents.add(deliveredIntent)
+                    sentIntents.add(createSentIntent(idx))
+                    deliveredIntents?.add(createDeliveredIntent(idx))
                 }
                 smsManager.sendMultipartTextMessage(
                     cleanAddress,

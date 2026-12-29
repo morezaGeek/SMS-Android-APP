@@ -1,5 +1,8 @@
 package com.morezageek.swiftsms
 
+import android.app.Activity
+import android.provider.Telephony
+import com.morezageek.swiftsms.sms.SmsStatusReceiver
 import com.morezageek.swiftsms.updater.SemVerComparator
 import com.morezageek.swiftsms.util.LinkExtractor
 import com.morezageek.swiftsms.util.OtpExtractor
@@ -64,5 +67,31 @@ class CoreUtilsTest {
         assertEquals("https://snapp.ir/a", bare[1].url)
 
         assertTrue(LinkExtractor.extractLinks("نسخه 1.0.3 منتشر شد").isEmpty())
+    }
+
+    @Test
+    fun mapsDeliveryReportStatusCorrectly() {
+        // GSM (3gpp) TP-Status mapping
+        assertEquals(
+            Telephony.Sms.STATUS_COMPLETE,
+            SmsStatusReceiver.mapDeliveryStatus(0, "3gpp", Activity.RESULT_OK)
+        )
+        assertEquals(
+            Telephony.Sms.STATUS_PENDING,
+            SmsStatusReceiver.mapDeliveryStatus(32, "3gpp", Activity.RESULT_OK)
+        )
+        assertEquals(
+            Telephony.Sms.STATUS_FAILED,
+            SmsStatusReceiver.mapDeliveryStatus(64, "3gpp", Activity.RESULT_OK)
+        )
+        // Fallback when PDU is null
+        assertEquals(
+            Telephony.Sms.STATUS_COMPLETE,
+            SmsStatusReceiver.mapDeliveryStatus(null, null, Activity.RESULT_OK)
+        )
+        assertEquals(
+            Telephony.Sms.STATUS_FAILED,
+            SmsStatusReceiver.mapDeliveryStatus(null, null, Activity.RESULT_CANCELED)
+        )
     }
 }

@@ -1,5 +1,8 @@
 package com.morezageek.swiftsms.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.morezageek.swiftsms.data.local.FilterCategory
 import com.morezageek.swiftsms.data.local.FilterMatchType
@@ -85,6 +90,7 @@ fun ConversationListScreen(
     category: ConversationCategory,
     conversations: List<ConversationItem>,
     allConversations: List<ConversationItem>,
+    isLoading: Boolean,
     settings: UserSettings,
     strings: AppStrings,
     hasSmsPermission: Boolean,
@@ -361,7 +367,18 @@ fun ConversationListScreen(
                         }
                     }
                 } else {
-                    if (conversations.isEmpty()) {
+                    if (conversations.isEmpty() && isLoading && hasSmsPermission) {
+                        item(key = "loading_list") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 84.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    } else if (conversations.isEmpty()) {
                         item(key = "empty_list") {
                             EmptyStateView(
                                 icon = when (category) {
@@ -377,7 +394,7 @@ fun ConversationListScreen(
                             )
                         }
                     } else {
-                        items(conversations, key = { it.threadId }) { conv ->
+                        items(conversations, key = { "${it.threadId}_${it.address}" }) { conv ->
                             ConversationRow(
                                 item = conv,
                                 settings = settings,
@@ -389,7 +406,15 @@ fun ConversationListScreen(
                                 onBlock = { onQuickBlock(conv.address) },
                                 onMoveToInbox = { onMoveToInbox(conv.address) },
                                 onMarkRead = { onMarkRead(conv.threadId, conv.address) },
-                                onDelete = { onDeleteThread(conv.threadId) }
+                                onDelete = { onDeleteThread(conv.threadId) },
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(durationMillis = 180),
+                                    fadeOutSpec = tween(durationMillis = 220),
+                                    placementSpec = spring<IntOffset>(
+                                        stiffness = Spring.StiffnessMediumLow,
+                                        dampingRatio = Spring.DampingRatioNoBouncy
+                                    )
+                                )
                             )
                         }
                     }
@@ -505,7 +530,8 @@ private fun ConversationRow(
     onBlock: () -> Unit,
     onMoveToInbox: () -> Unit,
     onMarkRead: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -521,7 +547,7 @@ private fun ConversationRow(
     }
     val hasUnread = item.unreadCount > 0
 
-    Box {
+    Box(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

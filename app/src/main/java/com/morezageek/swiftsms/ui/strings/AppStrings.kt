@@ -53,13 +53,19 @@ class AppStrings(val isPersian: Boolean) {
     // SIM
     val chooseSimTitle = if (isPersian) "ارسال پیامک با کدام سیم‌کارت؟" else "Send SMS with which SIM?"
     val chooseSimSubtitle = if (isPersian) "سیم‌کارت مورد نظر برای ارسال این پیام را انتخاب کنید" else "Choose the SIM card to send this message"
-    val simSettingsTitle = if (isPersian) "تنظیمات دو سیم‌کارت" else "Dual-SIM Settings"
-    val simSettingsDesc = if (isPersian) "انتخاب سیم‌کارت هنگام ارسال و نمایش سیم‌کارت دریافتی" else "Choose SIM prompt behavior and SIM badge display"
+    val simSettingsTitle = if (isPersian) "تنظیمات دو سیم‌کارت و ارسال" else "Dual-SIM & Messaging"
+    val simSettingsDesc = if (isPersian) "انتخاب سیم‌کارت، نمایش سیم و گزارش تحویل (Delivery)" else "SIM prompt, badge style, and SMS delivery reports"
     val activeSimsLabel = if (isPersian) "سیم‌کارت‌های فعال دستگاه" else "Active SIM Cards"
     val askSimChip = if (isPersian) "انتخاب سیم" else "Ask SIM"
     val simDisplayTitle = if (isPersian) "نمایش برچسب سیم‌کارت" else "SIM Badge Display"
     val compactSimBadgeLabel = if (isPersian) "نمایش خلاصه (فقط ۱ و ۲)" else "Compact SIM badge (1 / 2 only)"
-    val compactSimBadgeDesc = if (isPersian) "برای خلوت‌تر شدن چت و لیست، به‌جای نام اپراتور فقط عدد ۱ یا ۲ نمایش داده شود" else "Show only 1 or 2 instead of full SIM & carrier name"
+    val compactSimBadgeDesc = if (isPersian) "برای خلوت‌تر شدن چت، به‌جای نام اپراتور فقط عدد ۱ یا ۲ نمایش داده شود" else "Show only 1 or 2 instead of full SIM & carrier name"
+    val deliveryReportsTitle = if (isPersian) "گزارش تحویل پیامک (Delivery)" else "SMS Delivery Reports"
+    val deliveryReportsLabel = if (isPersian) "درخواست گزارش تحویل (Delivery)" else "Request delivery reports"
+    val deliveryReportsDesc = if (isPersian) "بررسی خودکار رسیدن پیامک به گوشی مخاطب و نمایش تیک دوتایی تحویل" else "Automatically check when sent SMS messages are delivered to recipients"
+    val statusSending = if (isPersian) "در حال ارسال" else "Sending"
+    val statusDelivered = if (isPersian) "تحویل شد" else "Delivered"
+    val statusFailed = if (isPersian) "ناموفق" else "Failed"
 
     // Spam & Block
     val addToSpam = if (isPersian) "افزودن به اسپم" else "Mark as Spam"

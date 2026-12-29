@@ -312,6 +312,7 @@ private fun SwiftSmsApp(
     val activeSims by viewModel.activeSims.collectAsStateWithLifecycle()
     val isDefaultSmsApp by viewModel.isDefaultSmsApp.collectAsStateWithLifecycle()
     val hasSmsPermission by viewModel.hasSmsPermission.collectAsStateWithLifecycle()
+    val isLoadingConversations by viewModel.isLoadingConversations.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchMessageResults by viewModel.searchMessageResults.collectAsStateWithLifecycle()
     val isSearchingMessages by viewModel.isSearchingMessages.collectAsStateWithLifecycle()
@@ -464,6 +465,7 @@ private fun SwiftSmsApp(
                         category = ConversationCategory.INBOX,
                         conversations = inboxConversations,
                         allConversations = allConversations,
+                        isLoading = isLoadingConversations,
                         settings = settings,
                         strings = strings,
                         hasSmsPermission = hasSmsPermission,
@@ -496,6 +498,7 @@ private fun SwiftSmsApp(
                         category = ConversationCategory.SPAM,
                         conversations = spamConversations,
                         allConversations = allConversations,
+                        isLoading = isLoadingConversations,
                         settings = settings,
                         strings = strings,
                         hasSmsPermission = hasSmsPermission,
@@ -528,6 +531,7 @@ private fun SwiftSmsApp(
                         category = ConversationCategory.BLOCKED,
                         conversations = blockedConversations,
                         allConversations = allConversations,
+                        isLoading = isLoadingConversations,
                         settings = settings,
                         strings = strings,
                         hasSmsPermission = hasSmsPermission,
@@ -702,6 +706,7 @@ private fun SwiftSmsApp(
                         strings = strings,
                         onSimSendModeChange = viewModel::setSimSendMode,
                         onCompactSimBadgeChange = viewModel::setCompactSimBadge,
+                        onDeliveryReportsChange = viewModel::setDeliveryReportsEnabled,
                         onBack = { navController.popBackStack() }
                     )
                 }

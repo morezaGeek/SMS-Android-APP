@@ -296,6 +296,23 @@ class SmsNotificationManager(private val context: Context) {
         )
     }
 
+    fun previewVibration(pattern: com.morezageek.swiftsms.data.preferences.VibrationPattern) {
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vm?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            } ?: return
+
+            if (!vibrator.hasVibrator()) return
+            vibrator.cancel()
+            val effect = android.os.VibrationEffect.createWaveform(pattern.timings, -1)
+            vibrator.vibrate(effect)
+        }
+    }
+
     fun cancelNotification(notificationId: Int) {
         NotificationManagerCompat.from(context).cancel(notificationId)
     }

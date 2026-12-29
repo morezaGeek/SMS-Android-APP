@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -46,4 +47,24 @@ interface MessageSimMetaDao {
 
     @Query("SELECT * FROM message_sim_meta ORDER BY timestamp DESC LIMIT 2000")
     suspend fun getRecent(): List<MessageSimMetaEntity>
+}
+
+@Dao
+interface CachedConversationDao {
+    @Query("SELECT * FROM cached_conversations ORDER BY timestamp DESC")
+    suspend fun getAll(): List<CachedConversationEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<CachedConversationEntity>)
+
+    @Query("DELETE FROM cached_conversations")
+    suspend fun clearAll()
+
+    @Transaction
+    suspend fun replaceAll(items: List<CachedConversationEntity>) {
+        clearAll()
+        if (items.isNotEmpty()) {
+            insertAll(items)
+        }
+    }
 }

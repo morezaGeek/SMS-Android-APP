@@ -490,7 +490,8 @@ class SmsRepository(
         subscriptionId: Int,
         simSlot: Int?,
         simDisplayName: String?,
-        type: Int = Telephony.Sms.MESSAGE_TYPE_OUTBOX
+        type: Int = Telephony.Sms.MESSAGE_TYPE_OUTBOX,
+        initialStatus: Int = Telephony.Sms.STATUS_PENDING
     ): Long = withContext(Dispatchers.IO) {
         var insertedId = -1L
         if (isDefaultSmsApp()) {
@@ -501,7 +502,7 @@ class SmsRepository(
                 put(Telephony.Sms.READ, 1)
                 put(Telephony.Sms.SEEN, 1)
                 put(Telephony.Sms.TYPE, type)
-                put(Telephony.Sms.STATUS, Telephony.Sms.STATUS_PENDING)
+                put(Telephony.Sms.STATUS, initialStatus)
                 if (subscriptionId >= 0) {
                     put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
                 }
@@ -536,13 +537,18 @@ class SmsRepository(
                 if (status != null) put(Telephony.Sms.STATUS, status)
             }
             if (values.size() > 0) {
-                runCatching {
+                val updated = runCatching {
                     context.contentResolver.update(
                         Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, smsId.toString()),
                         values,
                         null,
                         null
                     )
+                }.getOrDefault(0)
+                if (updated > 0) {
+                    runCatching {
+                        context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
+                    }
                 }
             }
         }
@@ -706,6 +712,46 @@ class SmsRepository(
             return@withContext emptyList()
         }
         results
+    }
+
+    suspend fun loadCachedConversations(): List<ConversationItem> = withContext(Dispatchers.IO) {
+        runCatching {
+            db.cachedConversationDao().getAll().map { e ->
+                ConversationItem(
+                    threadId = e.threadId,
+                    address = e.address,
+                    displayName = e.displayName,
+                    lastMessage = e.lastMessage,
+                    timestamp = e.timestamp,
+                    unreadCount = e.unreadCount,
+                    messageCount = e.messageCount,
+                    lastSimSlot = e.lastSimSlot,
+                    lastSimDisplayName = e.lastSimDisplayName,
+                    lastIsIncoming = e.lastIsIncoming,
+                    category = ConversationCategory.INBOX
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveCachedConversations(items: List<ConversationItem>) = withContext(Dispatchers.IO) {
+        runCatching {
+            val entities = items.map { c ->
+                com.morezageek.swiftsms.data.local.CachedConversationEntity(
+                    threadId = c.threadId,
+                    address = c.address,
+                    displayName = c.displayName,
+                    lastMessage = c.lastMessage,
+                    timestamp = c.timestamp,
+                    unreadCount = c.unreadCount,
+                    messageCount = c.messageCount,
+                    lastSimSlot = c.lastSimSlot,
+                    lastSimDisplayName = c.lastSimDisplayName,
+                    lastIsIncoming = c.lastIsIncoming
+                )
+            }
+            db.cachedConversationDao().replaceAll(entities)
+        }
     }
 
     fun clearContactCache() {

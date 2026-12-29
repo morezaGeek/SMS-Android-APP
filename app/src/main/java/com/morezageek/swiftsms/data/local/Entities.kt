@@ -36,3 +36,18 @@ data class MessageSimMetaEntity(
     val simSlot: Int, // 1 or 2
     val simDisplayName: String
 )
+
+@Entity(tableName = "cached_conversations")
+data class CachedConversationEntity(
+    @PrimaryKey
+    val threadId: Long,
+    val address: String,
+    val displayName: String,
+    val lastMessage: String,
+    val timestamp: Long,
+    val unreadCount: Int,
+    val messageCount: Int,
+    val lastSimSlot: Int?,
+    val lastSimDisplayName: String?,
+    val lastIsIncoming: Boolean
+)

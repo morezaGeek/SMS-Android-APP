@@ -874,6 +874,7 @@ fun DualSimSettingsScreen(
     strings: AppStrings,
     onSimSendModeChange: (SimSendMode) -> Unit,
     onCompactSimBadgeChange: (Boolean) -> Unit,
+    onDeliveryReportsChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
@@ -928,6 +929,35 @@ fun DualSimSettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                SectionCard(title = strings.deliveryReportsTitle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.deliveryReportsLabel,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = strings.deliveryReportsDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.deliveryReportsEnabled,
+                            onCheckedChange = onDeliveryReportsChange
+                        )
                     }
                 }
             }
