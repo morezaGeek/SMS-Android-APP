@@ -32,6 +32,22 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v106Notes = if (isPersian) {
+            """
+            ### آیکون جدید AMOLED، خوانایی بیشتر صفحه اصلی و رفع باگ حباب در نسخه ۱.۰.۶
+            - جایگزینی آیکون برنامه با طرح جدید **Dark AMOLED Delivery** (پس‌زمینه مشکی، حباب درخشان آبی–زمردی با تیک دوتایی تحویل بال‌دار) در تمام رزولوشن‌ها + پشتیبانی از آیکون تک‌رنگ اندروید ۱۳+ و آیکون هماهنگ نوتیفیکیشن
+            - رفع باگ کشیدگی عمودی و فضای خالی زیاد در استایل‌های حباب **Accent Bar** و **Elevated Card** (جایگزینی `IntrinsicSize.Min` با رسم مستقیم نوار رنگی با `drawBehind`)
+            - بازطراحی صفحه اصلی پیام‌ها برای خوانایی بسیار بیشتر: حذف خط‌شکست‌های اضافه (`\n`) در پیش‌نمایش پیامک‌ها، نمایش هر گفتگو درون کارت تمیز با کادر و فاصله مناسب، تفکیک واضح پیام‌های خوانده‌شده و خوانده‌نشده، و تراز بهتر زمان و دکمه سه‌نقطه
+            """.trimIndent()
+        } else {
+            """
+            ### New Dark AMOLED Icon, Enhanced Main Screen Readability & Chat Bubble Bug Fix in v1.0.6
+            - Applied the new **Dark AMOLED Delivery** app icon (obsidian backdrop with glowing cyan-emerald speech bubble & winged double-checkmark) across all Adaptive Icon densities (`mdpi`–`xxxhdpi`), Android 13+ monochrome themed icon, and matching notification bar icon
+            - Fixed the vertical bubble stretching bug in **Accent Bar** (`FLAT_ACCENT`) and **Elevated Card** (`ELEVATED_CARD`) styles where multiline SMS messages had large empty space inside the bubble (replaced `IntrinsicSize.Min` Row with zero-overhead `drawBehind` stripe rendering)
+            - Upgraded Main Screen (Inbox / Spam / Blocked) readability: flattened embedded line breaks (`\n`) in conversation previews, placed each conversation in a crisp rounded card with stronger read vs. unread contrast, subtle TopAppBar separation, sharper avatars, and cleanly centered trailing menu buttons
+            """.trimIndent()
+        }
+
         val v105Notes = if (isPersian) {
             """
             ### بهبود سرعت، رفع باگ منو و ویبره، و ۸ استایل حباب جدید در نسخه ۱.۰.۵
@@ -159,6 +175,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.6",
+                title = if (isPersian) "نسخه ۱.۰.۶ — آیکون AMOLED جدید، خوانایی بیشتر صفحه اصلی و رفع باگ حباب" else "v1.0.6 — New AMOLED App Icon, Readable Inbox Cards & Bubble Bug Fix",
+                body = v106Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.6",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.5",
                 title = if (isPersian) "نسخه ۱.۰.۵ — ۸ استایل حباب، کنتراست بالا، رفع ویبره و منوی سه‌نقطه، سرعت بیشتر" else "v1.0.5 — 8 Bubble Styles, High Contrast, Menu & Vibration Fixes, Faster UI",

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Android 13+ themed monochrome icon: clean speech bubble with crisp double delivery checkmark -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,30 C39,30 28,39.5 28,51.5 C28,57.5 30.8,63 35.5,66.8 L32.2,76.5 L42.5,71.2 C46,72.4 49.9,73 54,73 C69,73 80,63.5 80,51.5 C80,39.5 69,30 54,30 Z M45.2,61.2 L36.8,52.8 L40.2,49.4 L45.2,54.4 L57.8,41.8 L61.2,45.2 L45.2,61.2 Z M56.4,61.2 L52.2,57.0 L55.6,53.6 L56.4,54.4 L69.0,41.8 L72.4,45.2 L56.4,61.2 Z" />
+</vector>

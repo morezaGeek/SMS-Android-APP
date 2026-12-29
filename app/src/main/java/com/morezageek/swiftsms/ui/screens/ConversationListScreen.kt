@@ -136,94 +136,100 @@ fun ConversationListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                title = {
-                    if (searchExpanded) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = {
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ),
+                    title = {
+                        if (searchExpanded) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = {
+                                    Text(
+                                        text = strings.searchHint,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(24.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                ),
+                                trailingIcon = {
+                                    IconButton(
+                                        onClick = {
+                                            if (searchQuery.isNotEmpty()) {
+                                                onSearchQueryChange("")
+                                            } else {
+                                                searchExpanded = false
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = strings.close)
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 4.dp)
+                            )
+                        } else {
+                            Column {
                                 Text(
-                                    text = strings.searchHint,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = screenTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
                                 )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(24.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                            ),
-                            trailingIcon = {
+                                if (category != ConversationCategory.INBOX) {
+                                    Text(
+                                        text = if (strings.isPersian) {
+                                            "${conversations.size} گفتگو"
+                                        } else {
+                                            "${conversations.size} conversations"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    actions = {
+                        if (!searchExpanded) {
+                            IconButton(onClick = { searchExpanded = true }) {
+                                Icon(Icons.Rounded.Search, contentDescription = strings.searchHint)
+                            }
+                            if (category != ConversationCategory.INBOX) {
                                 IconButton(
                                     onClick = {
-                                        if (searchQuery.isNotEmpty()) {
-                                            onSearchQueryChange("")
+                                        val defaultCat = if (category == ConversationCategory.BLOCKED) {
+                                            FilterCategory.BLOCKED
                                         } else {
-                                            searchExpanded = false
+                                            FilterCategory.SPAM
                                         }
+                                        ruleDialogTarget = "" to defaultCat
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = strings.close)
+                                    Icon(Icons.Rounded.Add, contentDescription = strings.addPrefixRule)
                                 }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 4.dp)
-                        )
-                    } else {
-                        Column {
-                            Text(
-                                text = screenTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (category != ConversationCategory.INBOX) {
-                                Text(
-                                    text = if (strings.isPersian) {
-                                        "${conversations.size} گفتگو"
-                                    } else {
-                                        "${conversations.size} conversations"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                IconButton(onClick = onOpenRulesManager) {
+                                    Icon(Icons.Rounded.Tune, contentDescription = strings.spamAndBlockTitle)
+                                }
                             }
                         }
                     }
-                },
-                actions = {
-                    if (!searchExpanded) {
-                        IconButton(onClick = { searchExpanded = true }) {
-                            Icon(Icons.Rounded.Search, contentDescription = strings.searchHint)
-                        }
-                        if (category != ConversationCategory.INBOX) {
-                            IconButton(
-                                onClick = {
-                                    val defaultCat = if (category == ConversationCategory.BLOCKED) {
-                                        FilterCategory.BLOCKED
-                                    } else {
-                                        FilterCategory.SPAM
-                                    }
-                                    ruleDialogTarget = "" to defaultCat
-                                }
-                            ) {
-                                Icon(Icons.Rounded.Add, contentDescription = strings.addPrefixRule)
-                            }
-                            IconButton(onClick = onOpenRulesManager) {
-                                Icon(Icons.Rounded.Tune, contentDescription = strings.spamAndBlockTitle)
-                            }
-                        }
-                    }
-                }
-            )
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    thickness = 0.8.dp
+                )
+            }
         },
         floatingActionButton = {
             if (category == ConversationCategory.INBOX && !isSearching) {
@@ -248,7 +254,7 @@ fun ConversationListScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 88.dp)
+                contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)
             ) {
                 if (!hasSmsPermission) {
                     item(key = "perm_banner") {
@@ -535,205 +541,235 @@ private fun ConversationRow(
     var menuExpanded by remember { mutableStateOf(false) }
 
     val verticalPadding = when (settings.listDensity) {
-        ListDensity.COMPACT -> 8.dp
+        ListDensity.COMPACT -> 9.dp
         ListDensity.STANDARD -> 12.dp
-        ListDensity.COZY -> 16.dp
+        ListDensity.COZY -> 15.dp
+    }
+    val cardVerticalGap = when (settings.listDensity) {
+        ListDensity.COMPACT -> 2.5.dp
+        ListDensity.STANDARD -> 4.dp
+        ListDensity.COZY -> 5.dp
     }
     val avatarSize = when (settings.listDensity) {
-        ListDensity.COMPACT -> 40.dp
-        ListDensity.STANDARD -> 46.dp
-        ListDensity.COZY -> 52.dp
+        ListDensity.COMPACT -> 38.dp
+        ListDensity.STANDARD -> 44.dp
+        ListDensity.COZY -> 48.dp
     }
     val hasUnread = item.unreadCount > 0
     val formattedDate = remember(item.timestamp, strings.isPersian) {
         TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian)
     }
+    // Flatten line breaks & repeated spaces so Persian/English SMS previews read smoothly without jagged gaps
+    val cleanPreview = remember(item.lastMessage) {
+        item.lastMessage.replace(previewWhitespaceRegex, " ").trim()
+    }
+    val scheme = MaterialTheme.colorScheme
+    val cardShape = RoundedCornerShape(16.dp)
+    val cardColor = if (hasUnread) scheme.surfaceContainerHigh else scheme.surfaceContainer
+    val cardBorder = if (hasUnread) {
+        androidx.compose.foundation.BorderStroke(1.2.dp, scheme.primary.copy(alpha = 0.5f))
+    } else {
+        androidx.compose.foundation.BorderStroke(0.8.dp, scheme.outlineVariant.copy(alpha = 0.45f))
+    }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = cardVerticalGap)
+    ) {
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(cardShape)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = { menuExpanded = true }
-                )
-                .padding(horizontal = 14.dp, vertical = verticalPadding),
-            verticalAlignment = Alignment.CenterVertically
+                ),
+            shape = cardShape,
+            color = cardColor,
+            border = cardBorder,
+            shadowElevation = if (hasUnread) 1.5.dp else 0.5.dp
         ) {
-            if (settings.showAvatars) {
-                AvatarCircle(
-                    displayName = item.displayName,
-                    address = item.address,
-                    size = avatarSize
-                )
-                Spacer(Modifier.width(12.dp))
-            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 4.dp, top = verticalPadding, bottom = verticalPadding),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (settings.showAvatars) {
+                    AvatarCircle(
+                        displayName = item.displayName,
+                        address = item.address,
+                        size = avatarSize
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        HighlightedText(
-                            text = item.displayName,
-                            query = highlightQuery,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (showCategoryPill && item.category != ConversationCategory.INBOX) {
-                            CategoryPill(item.category, strings)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            HighlightedText(
+                                text = item.displayName,
+                                query = highlightQuery,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold
+                                ),
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (showCategoryPill && item.category != ConversationCategory.INBOX) {
+                                CategoryPill(item.category, strings)
+                            }
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = formattedDate,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (hasUnread) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (hasUnread) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(scheme.primary)
+                                        .padding(horizontal = 6.5.dp, vertical = 1.5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = item.unreadCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.onPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = formattedDate,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (hasUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
+                    Spacer(Modifier.height(4.dp))
 
-                Spacer(Modifier.height(3.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     HighlightedText(
-                        text = item.lastMessage,
+                        text = cleanPreview,
                         query = highlightQuery,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal
                         ),
-                        color = if (hasUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (settings.listDensity == ListDensity.COZY) 2 else 1,
+                        color = if (hasUnread) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.76f),
+                        maxLines = if (settings.listDensity == ListDensity.COMPACT) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         autoRtl = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    if (hasUnread) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = item.unreadCount.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    if (item.matchedRulePattern != null && item.category != ConversationCategory.INBOX) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "${strings.matchedRulePrefix} ${item.matchedRulePattern}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.error.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(2.dp))
+
+                // Anchor DropdownMenu directly to the three-dot button on the trailing edge
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = null,
+                            tint = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
 
-                    // Anchor DropdownMenu directly to the three-dot button so it opens RIGHT NEXT to it!
-                    Box {
-                        IconButton(
-                            onClick = { menuExpanded = true },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            if (item.unreadCount > 0) {
-                                DropdownMenuItem(
-                                    text = { Text(if (strings.isPersian) "علامت‌گذاری خوانده‌شده" else "Mark as read") },
-                                    leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onMarkRead()
-                                    }
-                                )
-                            }
-                            if (item.category != ConversationCategory.SPAM) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.addToSpam) },
-                                    leadingIcon = { Icon(Icons.Rounded.Report, contentDescription = null) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onMarkSpam()
-                                    }
-                                )
-                            }
-                            if (item.category != ConversationCategory.BLOCKED) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.blockSender) },
-                                    leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onBlock()
-                                    }
-                                )
-                            }
-                            if (item.category != ConversationCategory.INBOX) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.removeFilter) },
-                                    leadingIcon = { Icon(Icons.Rounded.Inbox, contentDescription = null) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onMoveToInbox()
-                                    }
-                                )
-                            }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        if (item.unreadCount > 0) {
                             DropdownMenuItem(
-                                text = { Text(strings.delete, color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Rounded.Delete,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                },
+                                text = { Text(if (strings.isPersian) "علامت‌گذاری خوانده‌شده" else "Mark as read") },
+                                leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
                                 onClick = {
                                     menuExpanded = false
-                                    onDelete()
+                                    onMarkRead()
                                 }
                             )
                         }
+                        if (item.category != ConversationCategory.SPAM) {
+                            DropdownMenuItem(
+                                text = { Text(strings.addToSpam) },
+                                leadingIcon = { Icon(Icons.Rounded.Report, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onMarkSpam()
+                                }
+                            )
+                        }
+                        if (item.category != ConversationCategory.BLOCKED) {
+                            DropdownMenuItem(
+                                text = { Text(strings.blockSender) },
+                                leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onBlock()
+                                }
+                            )
+                        }
+                        if (item.category != ConversationCategory.INBOX) {
+                            DropdownMenuItem(
+                                text = { Text(strings.removeFilter) },
+                                leadingIcon = { Icon(Icons.Rounded.Inbox, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onMoveToInbox()
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(strings.delete, color = scheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.Delete,
+                                    contentDescription = null,
+                                    tint = scheme.error
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
+                        )
                     }
-                }
-
-                if (item.matchedRulePattern != null && item.category != ConversationCategory.INBOX) {
-                    Text(
-                        text = "${strings.matchedRulePrefix} ${item.matchedRulePattern}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
-                    )
                 }
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = if (settings.showAvatars) 72.dp else 16.dp, end = 14.dp),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-            thickness = 0.8.dp
-        )
     }
 }
+
+private val previewWhitespaceRegex = Regex("\\s+")
 
 @Composable
 private fun CategoryPill(category: ConversationCategory, strings: AppStrings) {

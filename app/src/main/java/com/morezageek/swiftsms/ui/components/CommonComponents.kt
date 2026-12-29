@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +95,16 @@ fun AvatarCircle(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(bgColor.copy(alpha = 0.16f)),
+            .background(bgColor.copy(alpha = 0.20f))
+            .then(
+                Modifier.drawBehind {
+                    drawCircle(
+                        color = bgColor.copy(alpha = 0.32f),
+                        radius = size.toPx() / 2f - 0.75.dp.toPx(),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                    )
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (firstChar != null) {
@@ -400,36 +410,35 @@ fun ChatBubbleSurface(
             Modifier
         }
 
-        if (style == BubbleStyle.ELEVATED_CARD || style == BubbleStyle.FLAT_ACCENT) {
-            val stripeColor = if (isIncoming) scheme.secondary else scheme.primary
-            val stripeWidth = if (style == BubbleStyle.FLAT_ACCENT) 4.dp else 3.5.dp
-            Row(
-                modifier = bgModifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)
-            ) {
-                if (isIncoming) {
-                    Box(
-                        modifier = Modifier
-                            .width(stripeWidth)
-                            .fillMaxHeight()
-                            .background(stripeColor)
+        val hasAccentBar = style == BubbleStyle.ELEVATED_CARD || style == BubbleStyle.FLAT_ACCENT
+        val stripeColor = if (isIncoming) scheme.secondary else scheme.primary
+        val stripeWidth = if (style == BubbleStyle.FLAT_ACCENT) 4.dp else 3.5.dp
+        val layoutDir = LocalLayoutDirection.current
+
+        val innerModifier = bgModifier.then(
+            if (hasAccentBar) {
+                Modifier
+                    .drawBehind {
+                        val pxWidth = stripeWidth.toPx()
+                        val drawOnLeft = if (layoutDir == LayoutDirection.Rtl) !isIncoming else isIncoming
+                        val x = if (drawOnLeft) 0f else size.width - pxWidth
+                        drawRect(
+                            color = stripeColor,
+                            topLeft = androidx.compose.ui.geometry.Offset(x, 0f),
+                            size = androidx.compose.ui.geometry.Size(pxWidth, size.height)
+                        )
+                    }
+                    .padding(
+                        start = if (isIncoming) stripeWidth else 0.dp,
+                        end = if (!isIncoming) stripeWidth else 0.dp
                     )
-                }
-                Box(modifier = Modifier.weight(1f, fill = false)) {
-                    content(contentColor, linkColor)
-                }
-                if (!isIncoming) {
-                    Box(
-                        modifier = Modifier
-                            .width(stripeWidth)
-                            .fillMaxHeight()
-                            .background(stripeColor)
-                    )
-                }
+            } else {
+                Modifier
             }
-        } else {
-            Box(modifier = bgModifier) {
-                content(contentColor, linkColor)
-            }
+        )
+
+        Box(modifier = innerModifier) {
+            content(contentColor, linkColor)
         }
     }
 }

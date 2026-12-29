@@ -2,6 +2,15 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.6] - 2026-12-29
+
+### New Dark AMOLED App Icon, Readable Inbox Cards & Chat Bubble Fix
+- **New Dark AMOLED Delivery App Icon**: Replaced the launcher icon with the **Dark AMOLED Delivery** emblem (deep obsidian backdrop with glowing cyan-to-emerald speech bubble and winged double-checkmark) across all Android Adaptive Icon densities (`mdpi`–`xxxhdpi`), legacy round/squircle mipmaps, Android 13+ monochrome themed icon, and matching notification icon.
+- **Fixed Stretched Chat Bubble Height Bug**: Eliminated the giant empty vertical space bug on multiline SMS messages in **Accent Bar** (`FLAT_ACCENT`) and **Elevated Card** (`ELEVATED_CARD`) styles by replacing `IntrinsicSize.Min` `Row` measurement with zero-overhead `Modifier.drawBehind` stripe rendering.
+- **Significantly Better Main Screen Readability**:
+  - Flattened embedded newlines (`\n`) and excess whitespace in conversation preview snippets so Persian & English previews flow smoothly across up to 2 crisp lines without awkward blank gaps.
+  - Placed each conversation inside a clean rounded surface card with crisp border & elevation, stronger read vs. unread contrast (brighter unread highlight + muted read preview text), sharper avatars, clean TopAppBar divider, and vertically centered right-edge `⋮` menu button.
+
 ## [v1.0.5] - 2026-12-29
 
 ### Responsiveness, Menu & Vibration Fixes, 8 Bubble Styles, and Crisp Visual Contrast
