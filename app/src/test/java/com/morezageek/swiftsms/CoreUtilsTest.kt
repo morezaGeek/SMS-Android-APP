@@ -126,4 +126,24 @@ class CoreUtilsTest {
             com.morezageek.swiftsms.util.PhoneNumberMatcher.findMatchingCompiledRule("Snapp", compiled)
         )
     }
+
+    @Test
+    fun matchesActiveChatByThreadIdOrCanonicalAddress() {
+        val state = com.morezageek.swiftsms.ui.viewmodel.ActiveChatState(
+            threadId = 42L,
+            address = "+989123456789"
+        )
+        assertTrue(state.matches(42L, ""))
+        assertTrue(state.matches(-1L, "09123456789"))
+        assertTrue(state.matches(-1L, "989123456789"))
+        assertFalse(state.matches(99L, "+989120000000"))
+
+        val shortcodeState = com.morezageek.swiftsms.ui.viewmodel.ActiveChatState(
+            threadId = -1L,
+            address = "988937034"
+        )
+        assertTrue(shortcodeState.matches(-1L, "988937034"))
+        assertTrue(shortcodeState.matches(77L, "+988937034"))
+        assertFalse(shortcodeState.matches(77L, "988937035"))
+    }
 }

@@ -65,8 +65,17 @@ import com.morezageek.swiftsms.updater.UpdateStatus
 import java.io.File
 
 private sealed interface PendingNavigationEvent {
-    data class OpenThread(val threadId: Long, val address: String) : PendingNavigationEvent
-    data class OpenCompose(val recipient: String, val body: String) : PendingNavigationEvent
+    data class OpenThread(
+        val threadId: Long,
+        val address: String,
+        val eventId: Long = System.nanoTime()
+    ) : PendingNavigationEvent
+
+    data class OpenCompose(
+        val recipient: String,
+        val body: String,
+        val eventId: Long = System.nanoTime()
+    ) : PendingNavigationEvent
 }
 
 class MainActivity : ComponentActivity() {
@@ -337,8 +346,30 @@ private fun SwiftSmsApp(
         when (pendingEvent) {
             is PendingNavigationEvent.OpenThread -> {
                 onConsumePendingEvent()
-                viewModel.openThread(pendingEvent.threadId, pendingEvent.address)
-                navController.navigate(Routes.chat(pendingEvent.threadId, pendingEvent.address))
+                val currentEntry = navController.currentBackStackEntry
+                val isOnChat = currentEntry?.destination?.route == Routes.CHAT
+                val currentThreadId = currentEntry?.arguments?.getLong("threadId") ?: -1L
+                val currentAddress = Uri.decode(currentEntry?.arguments?.getString("address").orEmpty())
+                val sameOpenThread = isOnChat && (
+                    (pendingEvent.threadId > 0L && currentThreadId == pendingEvent.threadId) ||
+                        (pendingEvent.address.isNotBlank() && currentAddress.isNotBlank() && (
+                            currentAddress == pendingEvent.address ||
+                                com.morezageek.swiftsms.util.PhoneNumberMatcher.canonicalVariants(currentAddress)
+                                    .any { it in com.morezageek.swiftsms.util.PhoneNumberMatcher.canonicalVariants(pendingEvent.address) }
+                            ))
+                    )
+                if (sameOpenThread) {
+                    // Already viewing this exact conversation: refresh in place without pushing a duplicate screen!
+                    viewModel.openThread(pendingEvent.threadId, pendingEvent.address)
+                } else {
+                    viewModel.prepareThread(pendingEvent.threadId, pendingEvent.address)
+                    navController.navigate(Routes.chat(pendingEvent.threadId, pendingEvent.address)) {
+                        if (isOnChat) {
+                            popUpTo(Routes.INBOX) { inclusive = false }
+                        }
+                        launchSingleTop = true
+                    }
+                }
             }
 
             is PendingNavigationEvent.OpenCompose -> {
@@ -516,7 +547,7 @@ private fun SwiftSmsApp(
                         availableUpdate = availableUpdate,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onConversationClick = { threadId, address, highlightMsgId ->
-                            viewModel.openThread(threadId, address)
+                            viewModel.prepareThread(threadId, address)
                             navController.navigate(Routes.chat(threadId, address, highlightMsgId))
                         },
                         onNewMessageClick = { navController.navigate(Routes.newMessage()) },
@@ -549,7 +580,7 @@ private fun SwiftSmsApp(
                         availableUpdate = null,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onConversationClick = { threadId, address, highlightMsgId ->
-                            viewModel.openThread(threadId, address)
+                            viewModel.prepareThread(threadId, address)
                             navController.navigate(Routes.chat(threadId, address, highlightMsgId))
                         },
                         onNewMessageClick = {},
@@ -582,7 +613,7 @@ private fun SwiftSmsApp(
                         availableUpdate = null,
                         onSearchQueryChange = viewModel::updateSearchQuery,
                         onConversationClick = { threadId, address, highlightMsgId ->
-                            viewModel.openThread(threadId, address)
+                            viewModel.prepareThread(threadId, address)
                             navController.navigate(Routes.chat(threadId, address, highlightMsgId))
                         },
                         onNewMessageClick = {},
@@ -628,38 +659,48 @@ private fun SwiftSmsApp(
                     val threadId = entry.arguments?.getLong("threadId") ?: -1L
                     val address = Uri.decode(entry.arguments?.getString("address").orEmpty())
                     val highlightId = entry.arguments?.getLong("highlightId")?.takeIf { it > 0L }
-                    val displayName = remember(allConversations, address) {
-                        allConversations.firstOrNull { it.threadId == threadId || it.address == address }
-                            ?.displayName ?: address
+                    val chatSessionId = remember(entry.id) { viewModel.allocateChatSessionId() }
+
+                    val displayName = remember(allConversations, threadId, address) {
+                        val addrVariants = if (address.isNotBlank()) {
+                            com.morezageek.swiftsms.util.PhoneNumberMatcher.canonicalVariants(address)
+                        } else {
+                            emptySet()
+                        }
+                        allConversations.firstOrNull { conv ->
+                            (threadId > 0L && conv.threadId == threadId) ||
+                                (address.isNotBlank() && (conv.address == address ||
+                                    com.morezageek.swiftsms.util.PhoneNumberMatcher.canonicalVariants(conv.address)
+                                        .any { it in addrVariants }))
+                        }?.displayName ?: address
                     }
 
-                    LaunchedEffect(threadId, address) {
-                        viewModel.openThread(threadId, address)
+                    LaunchedEffect(chatSessionId, threadId, address) {
+                        viewModel.openThread(threadId, address, sessionId = chatSessionId)
                     }
 
-                    androidx.compose.runtime.DisposableEffect(threadId, address) {
+                    androidx.compose.runtime.DisposableEffect(chatSessionId) {
                         onDispose {
-                            viewModel.closeThread(threadId, address)
+                            viewModel.closeThread(sessionId = chatSessionId)
                         }
                     }
 
-                    val scopedMessages = if (activeChatState.matches(threadId, address)) {
-                        activeChatState.messages
-                    } else {
-                        emptyList()
-                    }
+                    val matchesActiveChat = activeChatState.matches(threadId, address)
+                    val scopedMessages = if (matchesActiveChat) activeChatState.messages else emptyList()
+                    val isChatLoading = if (matchesActiveChat) activeChatState.isLoading else true
 
                     ChatScreen(
-                        threadId = threadId,
+                        threadId = if (matchesActiveChat && activeChatState.threadId > 0L) activeChatState.threadId else threadId,
                         address = address,
                         displayName = displayName,
                         messages = scopedMessages,
+                        isLoading = isChatLoading,
                         activeSims = activeSims,
                         settings = settings,
                         strings = strings,
                         highlightMessageId = highlightId,
                         onBack = {
-                            viewModel.closeThread(threadId, address)
+                            viewModel.closeThread(sessionId = chatSessionId)
                             navController.popBackStack()
                         },
                         onSendSms = { body, sim -> viewModel.sendSms(address, body, sim) },
@@ -667,7 +708,7 @@ private fun SwiftSmsApp(
                         onQuickSpam = { viewModel.quickMarkSpam(address) },
                         onQuickBlock = { viewModel.quickBlockSender(address) },
                         onDeleteMessage = viewModel::deleteMessage,
-                        onDeleteThread = { viewModel.deleteThread(threadId) },
+                        onDeleteThread = { viewModel.deleteThread(if (matchesActiveChat && activeChatState.threadId > 0L) activeChatState.threadId else threadId) },
                         onNotifyUser = viewModel::showMessage
                     )
                 }

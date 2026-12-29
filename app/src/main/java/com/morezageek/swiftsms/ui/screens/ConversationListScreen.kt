@@ -141,7 +141,7 @@ fun ConversationListScreen(
     androidx.compose.runtime.LaunchedEffect(topConversationMarker) {
         val newestTs = topConversationMarker?.third ?: 0L
         if (newestTs > previousTopTimestamp) {
-            if (previousTopTimestamp > 0L && listState.firstVisibleItemIndex <= 1) {
+            if (previousTopTimestamp > 0L && listState.firstVisibleItemIndex <= 2) {
                 listState.scrollToItem(0)
             }
             previousTopTimestamp = newestTs

@@ -22,14 +22,11 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
 
         val app = context.applicationContext as? SwiftSmsApplication ?: return
-        val isDefault = app.smsRepository.isDefaultSmsApp()
+        val isDeliver = action == Telephony.Sms.Intents.SMS_DELIVER_ACTION
+        val isDefault = isDeliver || app.smsRepository.isDefaultSmsApp()
 
         // Avoid duplicate processing: when default SMS app, Android delivers both SMS_DELIVER and SMS_RECEIVED.
         if (action == Telephony.Sms.Intents.SMS_RECEIVED_ACTION && isDefault) {
-            return
-        }
-        // Only handle SMS_DELIVER when we are actually the default app.
-        if (action == Telephony.Sms.Intents.SMS_DELIVER_ACTION && !isDefault) {
             return
         }
 
@@ -68,7 +65,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                         simSlot = simInfo?.slotNumber,
                         simDisplayName = simInfo?.carrierName?.ifBlank { simInfo.displayName },
                         markAsRead = (category == ConversationCategory.BLOCKED),
-                        dateSent = dateSent
+                        dateSent = dateSent,
+                        forceInsert = isDeliver
                     )
 
                     val shouldNotify = when (category) {

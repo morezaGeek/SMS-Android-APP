@@ -25,6 +25,7 @@ import com.morezageek.swiftsms.data.preferences.SimSendMode
 import com.morezageek.swiftsms.data.preferences.ThemeMode
 import com.morezageek.swiftsms.data.preferences.UserSettings
 import com.morezageek.swiftsms.data.preferences.VibrationPattern
+import com.morezageek.swiftsms.data.repository.LiveSmsEvent
 import com.morezageek.swiftsms.updater.GitHubReleaseInfo
 import com.morezageek.swiftsms.updater.LocalChangelogData
 import com.morezageek.swiftsms.updater.SemVerComparator
@@ -35,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,8 +70,11 @@ data class ActiveChatState(
     val isLoading: Boolean = false
 ) {
     fun matches(targetThreadId: Long, targetAddress: String): Boolean {
-        if (targetThreadId > 0L && threadId == targetThreadId) return true
-        return targetAddress.isNotBlank() && address == targetAddress
+        if (targetThreadId > 0L && threadId > 0L && threadId == targetThreadId) return true
+        if (targetAddress.isBlank() || address.isBlank()) return false
+        if (address == targetAddress) return true
+        val targetVariants = PhoneNumberMatcher.canonicalVariants(targetAddress)
+        return PhoneNumberMatcher.canonicalVariants(address).any { it in targetVariants }
     }
 }
 
@@ -163,19 +168,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val allConversations: StateFlow<List<ConversationItem>> = categorizedConversations
         .map { it.all }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val inboxConversations: StateFlow<List<ConversationItem>> = categorizedConversations
         .map { it.inbox }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val spamConversations: StateFlow<List<ConversationItem>> = categorizedConversations
         .map { it.spam }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val blockedConversations: StateFlow<List<ConversationItem>> = categorizedConversations
         .map { it.blocked }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _activeSims = MutableStateFlow<List<SimInfo>>(emptyList())
     val activeSims: StateFlow<List<SimInfo>> = _activeSims.asStateFlow()
@@ -199,17 +204,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSearchingMessages = MutableStateFlow(false)
     val isSearchingMessages: StateFlow<Boolean> = _isSearchingMessages.asStateFlow()
 
-    // Thread-scoped active chat state + small in-memory cache (eliminates previous-chat flash!)
+    // Thread-scoped active chat state + small in-memory cache + session-token ownership
+    // (eliminates both previous-chat flash AND white screen from overlapping NavHost dispose!)
     private val _activeThreadId = MutableStateFlow(-1L)
     private val _activeThreadAddress = MutableStateFlow("")
     private val _activeChatState = MutableStateFlow(ActiveChatState())
     val activeChatState: StateFlow<ActiveChatState> = _activeChatState.asStateFlow()
 
+    private val chatSessionCounter = AtomicLong(0L)
+    @Volatile
+    private var activeChatSessionId: Long = 0L
+
     private val threadMessagesCache = object : LinkedHashMap<Long, List<SmsMessageItem>>(24, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, List<SmsMessageItem>>?): Boolean =
             size > 20
     }
+    // Recent live SMS buffer (last 10 seconds) so DB reloads can NEVER erase a just-arrived message
+    private val recentLiveMessages = ArrayDeque<SmsMessageItem>()
     private var loadThreadJob: Job? = null
+    private var fullSyncJob: Job? = null
 
     // Contact autocomplete for New Message
     private val _contactSuggestions = MutableStateFlow<List<ContactSuggestion>>(emptyList())
@@ -231,22 +244,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
     private val conversationsLoadGen = AtomicLong(0L)
+    private val activeChatGen = AtomicLong(0L)
 
     init {
         refreshSystemState()
 
-        // 1. Instant 0ms in-process sync whenever SwiftSMS receives, sends, reads, or deletes an SMS
+        // 1. Instant 0ms in-memory injection of incoming/outgoing SMS & delivery status updates.
+        // Never suspend inside collect so MessageInserted is ALWAYS processed immediately in <1ms!
         viewModelScope.launch {
-            smsRepo.localSmsChanges.collectLatest {
-                syncConversationsAndActiveChat()
+            smsRepo.liveSmsEvents.collect { event ->
+                when (event) {
+                    is LiveSmsEvent.MessageInserted -> handleLiveMessageInserted(event)
+                    is LiveSmsEvent.MessageStatusUpdated -> handleLiveStatusUpdated(event)
+                    LiveSmsEvent.FullSyncRequested -> triggerBackgroundFullSync()
+                }
             }
         }
 
-        // 2. Permission-aware system ContentObserver on Telephony.Sms + Telephony.MmsSms (auto re-registers when permission is granted!)
+        // 2. Permission-aware system ContentObserver on Telephony.Sms + Telephony.MmsSms (background reconciliation)
         viewModelScope.launch {
             _hasSmsPermission
                 .flatMapLatest { granted ->
-                    if (granted) smsRepo.observeSmsChanges().debounce(150L) else emptyFlow()
+                    if (granted) smsRepo.observeSmsChanges().debounce(350L) else emptyFlow()
                 }
                 .collectLatest {
                     syncConversationsAndActiveChat()
@@ -291,20 +310,172 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun syncConversationsAndActiveChat() {
-        loadRawConversationsInternal()
+    private fun triggerBackgroundFullSync() {
+        fullSyncJob?.cancel()
+        fullSyncJob = viewModelScope.launch {
+            syncConversationsAndActiveChat()
+        }
+    }
+
+    private fun recordRecentLiveMessage(msg: SmsMessageItem) {
+        val now = System.currentTimeMillis()
+        synchronized(recentLiveMessages) {
+            while (recentLiveMessages.isNotEmpty() && now - recentLiveMessages.first().timestamp > 12_000L) {
+                recentLiveMessages.removeFirst()
+            }
+            recentLiveMessages.addLast(msg)
+            while (recentLiveMessages.size > 30) {
+                recentLiveMessages.removeFirst()
+            }
+        }
+    }
+
+    private fun mergeRecentLiveMessages(
+        threadId: Long,
+        address: String,
+        loaded: List<SmsMessageItem>
+    ): List<SmsMessageItem> {
+        val now = System.currentTimeMillis()
+        val addrVariants = if (address.isNotBlank()) PhoneNumberMatcher.canonicalVariants(address) else emptySet()
+        val extras = synchronized(recentLiveMessages) {
+            recentLiveMessages.filter { live ->
+                if (now - live.timestamp > 12_000L) return@filter false
+                val threadMatch = threadId > 0L && live.threadId == threadId
+                val addrMatch = address.isNotBlank() && (
+                    live.address == address ||
+                        PhoneNumberMatcher.canonicalVariants(live.address).any { it in addrVariants }
+                    )
+                if (!threadMatch && !addrMatch) return@filter false
+                loaded.none { existing ->
+                    (live.id > 0L && existing.id == live.id) ||
+                        (existing.body == live.body &&
+                            existing.isIncoming == live.isIncoming &&
+                            kotlin.math.abs(existing.timestamp - live.timestamp) <= 10_000L)
+                }
+            }
+        }
+        return if (extras.isEmpty()) loaded else (loaded + extras).sortedBy { it.timestamp }
+    }
+
+    private fun handleLiveMessageInserted(event: LiveSmsEvent.MessageInserted) {
+        val msg = event.message
+        recordRecentLiveMessage(msg)
+
+        val currentChat = _activeChatState.value
+        val hasOpenChat = _activeThreadId.value > 0L || _activeThreadAddress.value.isNotBlank()
+        val isCurrentlyOpenChat = hasOpenChat && currentChat.matches(msg.threadId, msg.address)
+
+        // A. Inject into active ChatScreen immediately (0ms!) and bump activeChatGen so stale reads cannot overwrite
+        if (isCurrentlyOpenChat) {
+            activeChatGen.incrementAndGet()
+            val alreadyPresent = currentChat.messages.any { existing ->
+                (msg.id > 0L && existing.id == msg.id) ||
+                    (existing.body == msg.body &&
+                        existing.isIncoming == msg.isIncoming &&
+                        kotlin.math.abs(existing.timestamp - msg.timestamp) <= 3_000L)
+            }
+            if (!alreadyPresent) {
+                val updatedMessages = currentChat.messages + msg
+                val targetThreadId = if (msg.threadId > 0L) msg.threadId else currentChat.threadId
+                if (targetThreadId > 0L) {
+                    _activeThreadId.value = targetThreadId
+                    synchronized(threadMessagesCache) { threadMessagesCache[targetThreadId] = updatedMessages }
+                }
+                _activeChatState.value = currentChat.copy(
+                    threadId = targetThreadId,
+                    address = currentChat.address.ifBlank { msg.address },
+                    messages = updatedMessages,
+                    isLoading = false
+                )
+            }
+            if (msg.isIncoming && !msg.isRead) {
+                viewModelScope.launch {
+                    smsRepo.markThreadAsRead(msg.threadId, msg.address, emitFullSync = false)
+                }
+            }
+        } else if (msg.threadId > 0L) {
+            // Keep cached thread messages up to date so tapping the notification opens with 0ms flash
+            synchronized(threadMessagesCache) {
+                val cached = threadMessagesCache[msg.threadId]
+                if (cached != null && cached.none { it.id == msg.id && msg.id > 0L }) {
+                    threadMessagesCache[msg.threadId] = cached + msg
+                }
+            }
+        }
+
+        // B. Immediately inject/promote conversation to index 0 of Inbox / Spam / Blocked (0ms!)
+        // Bump conversationsLoadGen so any in-flight pre-SMS query discards its stale snapshot.
+        conversationsLoadGen.incrementAndGet()
+        val msgVariants = PhoneNumberMatcher.canonicalVariants(msg.address)
+        val currentRaw = _rawConversations.value
+        val existingIdx = currentRaw.indexOfFirst { conv ->
+            (msg.threadId > 0L && conv.threadId == msg.threadId) ||
+                conv.address == msg.address ||
+                PhoneNumberMatcher.canonicalVariants(conv.address).any { it in msgVariants }
+        }
+        val existing = if (existingIdx >= 0) currentRaw[existingIdx] else null
+        val updatedConv = ConversationItem(
+            threadId = if (msg.threadId > 0L) msg.threadId else (existing?.threadId ?: -msg.timestamp),
+            address = existing?.address ?: msg.address,
+            displayName = event.displayName.ifBlank { existing?.displayName ?: msg.address },
+            lastMessage = msg.body,
+            timestamp = msg.timestamp,
+            unreadCount = if (isCurrentlyOpenChat) 0 else (existing?.unreadCount ?: 0) + event.unreadIncrement,
+            messageCount = (existing?.messageCount ?: 0) + 1,
+            lastSimSlot = msg.simSlot ?: existing?.lastSimSlot,
+            lastSimDisplayName = msg.simDisplayName ?: existing?.lastSimDisplayName,
+            lastIsIncoming = msg.isIncoming,
+            category = existing?.category ?: ConversationCategory.INBOX,
+            matchedRuleId = existing?.matchedRuleId,
+            matchedRulePattern = existing?.matchedRulePattern
+        )
+        val updatedRaw = ArrayList<ConversationItem>(currentRaw.size + 1).apply {
+            add(updatedConv)
+            for (i in currentRaw.indices) {
+                if (i != existingIdx) add(currentRaw[i])
+            }
+        }
+        _rawConversations.value = updatedRaw
+        _isLoadingConversations.value = false
+        viewModelScope.launch(Dispatchers.IO) {
+            smsRepo.saveCachedConversations(updatedRaw)
+        }
+    }
+
+    private fun handleLiveStatusUpdated(event: LiveSmsEvent.MessageStatusUpdated) {
+        val currentChat = _activeChatState.value
+        if (currentChat.messages.any { it.id == event.smsId }) {
+            activeChatGen.incrementAndGet()
+            val patched = currentChat.messages.map { m ->
+                if (m.id == event.smsId) {
+                    m.copy(
+                        type = event.type ?: m.type,
+                        status = event.status ?: m.status
+                    )
+                } else m
+            }
+            if (currentChat.threadId > 0L) {
+                synchronized(threadMessagesCache) { threadMessagesCache[currentChat.threadId] = patched }
+            }
+            _activeChatState.value = currentChat.copy(messages = patched)
+        }
+    }
+
+    private suspend fun syncConversationsAndActiveChat() = coroutineScope {
         val currentThread = _activeThreadId.value
         val currentAddr = _activeThreadAddress.value
+        // NEVER block active chat reload (~8ms) behind full conversation list scan! Run concurrently.
         if (currentThread > 0L || currentAddr.isNotBlank()) {
-            reloadActiveThreadMessages(currentThread, currentAddr)
+            launch { reloadActiveThreadMessages(currentThread, currentAddr) }
         }
+        launch { loadRawConversationsInternal() }
     }
 
     fun refreshSystemState() {
         _isDefaultSmsApp.value = smsRepo.isDefaultSmsApp()
         _hasSmsPermission.value = smsRepo.hasReadSmsPermission()
         _activeSims.value = simManager.getActiveSims()
-        smsRepo.clearContactCache()
+        // Keep bulk contacts RAM index warm (refreshes automatically every 5 min) so onResume never stalls!
         viewModelScope.launch {
             if (_rawConversations.value.isEmpty() && smsRepo.hasReadSmsPermission()) {
                 _isLoadingConversations.value = true
@@ -328,11 +499,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isLoadingConversations.value = true
         }
         val fresh = smsRepo.loadConversations(emptyList())
-        // Guard against an older slower query overwriting a newer snapshot
+        // Guard against an older slower query overwriting a newer snapshot or live SMS injection
         if (myGen == conversationsLoadGen.get()) {
             _rawConversations.value = fresh
             _isLoadingConversations.value = false
-            smsRepo.saveCachedConversations(fresh)
+            viewModelScope.launch(Dispatchers.IO) {
+                smsRepo.saveCachedConversations(fresh)
+            }
         }
     }
 
@@ -340,88 +513,132 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _searchQuery.value = query
     }
 
-    fun openThread(threadId: Long, address: String) {
-        val isDifferentThread = _activeThreadId.value != threadId || _activeThreadAddress.value != address
-        _activeThreadId.value = threadId
-        _activeThreadAddress.value = address
+    fun allocateChatSessionId(): Long = chatSessionCounter.incrementAndGet()
 
-        // Immediately swap UI state to cached messages for THIS thread or empty loading state (never flash old thread!)
+    /**
+     * Synchronously prepares cached messages before navigating to ChatScreen so the first frame
+     * never flashes a previous conversation.
+     */
+    fun prepareThread(threadId: Long, address: String) {
+        val current = _activeChatState.value
+        if (current.matches(threadId, address) && current.messages.isNotEmpty()) return
         val cached = if (threadId > 0L) synchronized(threadMessagesCache) { threadMessagesCache[threadId] } else null
-        if (isDifferentThread || !_activeChatState.value.matches(threadId, address)) {
-            _activeChatState.value = ActiveChatState(
-                threadId = threadId,
-                address = address,
-                messages = cached.orEmpty(),
-                isLoading = cached == null
-            )
+        val initial = mergeRecentLiveMessages(threadId, address, cached.orEmpty())
+        _activeChatState.value = ActiveChatState(
+            threadId = threadId,
+            address = address,
+            messages = initial,
+            isLoading = initial.isEmpty()
+        )
+    }
+
+    fun openThread(threadId: Long, address: String, sessionId: Long = activeChatSessionId) {
+        if (sessionId > 0L) {
+            activeChatSessionId = sessionId
         }
+        val existingState = _activeChatState.value
+        val sameThread = existingState.matches(threadId, address)
+        _activeThreadId.value = if (threadId > 0L) threadId else existingState.threadId.takeIf { sameThread } ?: threadId
+        _activeThreadAddress.value = address.ifBlank { if (sameThread) existingState.address else "" }
+
+        // Keep existing or cached messages immediately; never flash a different conversation!
+        val cached = if (threadId > 0L) synchronized(threadMessagesCache) { threadMessagesCache[threadId] } else null
+        val baseMessages = when {
+            sameThread && existingState.messages.isNotEmpty() -> existingState.messages
+            !cached.isNullOrEmpty() -> cached
+            else -> emptyList()
+        }
+        val mergedInitial = mergeRecentLiveMessages(threadId, address, baseMessages)
+        _activeChatState.value = ActiveChatState(
+            threadId = _activeThreadId.value,
+            address = _activeThreadAddress.value,
+            messages = mergedInitial,
+            isLoading = mergedInitial.isEmpty()
+        )
 
         // Optimistically clear unread badge in raw conversation list
+        val addrVariants = if (address.isNotBlank()) PhoneNumberMatcher.canonicalVariants(address) else emptySet()
         _rawConversations.value = _rawConversations.value.map { conv ->
-            if (conv.threadId == threadId || (address.isNotBlank() && conv.address == address)) {
-                conv.copy(unreadCount = 0)
-            } else {
-                conv
-            }
+            val matched = (threadId > 0L && conv.threadId == threadId) ||
+                (address.isNotBlank() && (conv.address == address ||
+                    PhoneNumberMatcher.canonicalVariants(conv.address).any { it in addrVariants }))
+            if (matched && conv.unreadCount > 0) conv.copy(unreadCount = 0) else conv
         }
 
         loadThreadJob?.cancel()
         loadThreadJob = viewModelScope.launch {
             val resolvedThreadId = if (threadId > 0L) threadId else smsRepo.getOrCreateThreadId(address)
-            if (_activeThreadId.value != threadId && _activeThreadAddress.value != address) return@launch
-            _activeThreadId.value = resolvedThreadId
+            if (sessionId > 0L && activeChatSessionId != sessionId) return@launch
+            if (resolvedThreadId > 0L) {
+                _activeThreadId.value = resolvedThreadId
+            }
 
-            val loaded = smsRepo.loadMessagesForThread(resolvedThreadId, address)
-            if (_activeThreadId.value == resolvedThreadId || _activeThreadAddress.value == address) {
-                if (resolvedThreadId > 0L) {
-                    synchronized(threadMessagesCache) { threadMessagesCache[resolvedThreadId] = loaded }
+            val loadedFromDb = smsRepo.loadMessagesForThread(resolvedThreadId, address)
+            val merged = mergeRecentLiveMessages(resolvedThreadId, address, loadedFromDb)
+            val finalThreadId = merged.lastOrNull { it.threadId > 0L }?.threadId
+                ?: resolvedThreadId
+            val finalAddress = address.ifBlank { merged.lastOrNull { it.address.isNotBlank() }?.address.orEmpty() }
+
+            if (sessionId <= 0L || activeChatSessionId == sessionId) {
+                if (finalThreadId > 0L) {
+                    _activeThreadId.value = finalThreadId
+                    synchronized(threadMessagesCache) { threadMessagesCache[finalThreadId] = merged }
+                }
+                if (finalAddress.isNotBlank()) {
+                    _activeThreadAddress.value = finalAddress
                 }
                 _activeChatState.value = ActiveChatState(
-                    threadId = resolvedThreadId,
-                    address = address,
-                    messages = loaded,
+                    threadId = finalThreadId,
+                    address = finalAddress,
+                    messages = merged,
                     isLoading = false
                 )
             }
 
-            if (resolvedThreadId > 0L || address.isNotBlank()) {
-                smsRepo.markThreadAsRead(resolvedThreadId, address)
-                notificationManager.cancelForThread(resolvedThreadId, address)
+            if (finalThreadId > 0L || finalAddress.isNotBlank()) {
+                smsRepo.markThreadAsRead(finalThreadId, finalAddress, emitFullSync = false)
+                notificationManager.cancelForThread(finalThreadId, finalAddress)
             }
-            // Ensure Inbox stays 100% synced with the messages just loaded/read (e.g. when opened via notification)
-            loadRawConversationsInternal()
         }
     }
 
     private suspend fun reloadActiveThreadMessages(threadId: Long, address: String) {
-        val loaded = smsRepo.loadMessagesForThread(threadId, address)
-        if (_activeThreadId.value == threadId || _activeThreadAddress.value == address) {
-            if (threadId > 0L) {
-                synchronized(threadMessagesCache) { threadMessagesCache[threadId] = loaded }
+        val capturedSessionId = activeChatSessionId
+        if (capturedSessionId <= 0L) return
+        val loadedFromDb = smsRepo.loadMessagesForThread(threadId, address)
+        val merged = mergeRecentLiveMessages(threadId, address, loadedFromDb)
+        val stillSameChat = activeChatSessionId == capturedSessionId && (
+            _activeChatState.value.matches(threadId, address) ||
+                _activeThreadId.value == threadId ||
+                (address.isNotBlank() && _activeThreadAddress.value == address)
+            )
+
+        if (stillSameChat) {
+            val finalThreadId = merged.lastOrNull { it.threadId > 0L }?.threadId ?: threadId
+            val finalAddress = address.ifBlank { merged.lastOrNull { it.address.isNotBlank() }?.address.orEmpty() }
+            if (finalThreadId > 0L) {
+                synchronized(threadMessagesCache) { threadMessagesCache[finalThreadId] = merged }
             }
             _activeChatState.value = ActiveChatState(
-                threadId = threadId,
-                address = address,
-                messages = loaded,
+                threadId = finalThreadId,
+                address = finalAddress,
+                messages = merged,
                 isLoading = false
             )
         }
     }
 
-    fun closeThread(threadId: Long? = null, address: String? = null) {
-        if (threadId != null &&
-            _activeThreadId.value != threadId &&
-            (address.isNullOrBlank() || _activeThreadAddress.value != address)
-        ) {
+    fun closeThread(sessionId: Long) {
+        // Ownership check: a disposed older ChatScreen composable can NEVER wipe a newer ChatScreen!
+        if (sessionId <= 0L || activeChatSessionId != sessionId) {
             return
         }
         loadThreadJob?.cancel()
+        activeChatGen.incrementAndGet()
+        activeChatSessionId = 0L
         _activeThreadId.value = -1L
         _activeThreadAddress.value = ""
         _activeChatState.value = ActiveChatState()
-        viewModelScope.launch {
-            loadRawConversationsInternal()
-        }
     }
 
     fun searchContacts(query: String) {
@@ -444,10 +661,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             if (result.isSuccess) {
                 val threadId = smsRepo.getOrCreateThreadId(address)
-                _activeThreadId.value = threadId
-                _activeThreadAddress.value = address
-                reloadActiveThreadMessages(threadId, address)
-                loadRawConversationsInternal()
                 onSent(threadId)
             } else {
                 val isPersian = settings.value.isPersian

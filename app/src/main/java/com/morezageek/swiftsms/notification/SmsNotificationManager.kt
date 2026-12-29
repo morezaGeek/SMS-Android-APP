@@ -113,6 +113,7 @@ class SmsNotificationManager(private val context: Context) {
 
         // Tapping notification opens MainActivity directly into this conversation
         val openIntent = Intent(context, MainActivity::class.java).apply {
+            action = "com.morezageek.swiftsms.OPEN_CONVERSATION_$notificationId"
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(MainActivity.EXTRA_THREAD_ID, threadId)
             putExtra(MainActivity.EXTRA_ADDRESS, address)

@@ -97,6 +97,7 @@ fun ChatScreen(
     address: String,
     displayName: String,
     messages: List<SmsMessageItem>,
+    isLoading: Boolean = false,
     activeSims: List<SimInfo>,
     settings: UserSettings,
     strings: AppStrings,
@@ -134,13 +135,19 @@ fun ChatScreen(
         }
     }
 
-    // Scroll to highlighted search message or latest message
-    LaunchedEffect(messages.size, highlightMessageId) {
+    var highlightConsumed by remember(threadId, address, highlightMessageId) { mutableStateOf(false) }
+    val lastMsgKey = messages.lastOrNull()?.let { it.id to it.timestamp }
+
+    // Scroll to highlighted search message once, or always keep pinned to the newest incoming/outgoing message
+    LaunchedEffect(messages.size, lastMsgKey, highlightMessageId) {
         if (messages.isEmpty()) return@LaunchedEffect
-        val targetIdx = highlightMessageId?.let { targetId ->
-            messages.indexOfFirst { it.id == targetId }.takeIf { it >= 0 }
+        val targetIdx = if (!highlightConsumed && highlightMessageId != null) {
+            messages.indexOfFirst { it.id == highlightMessageId }.takeIf { it >= 0 }
+        } else {
+            null
         }
         if (targetIdx != null) {
+            highlightConsumed = true
             listState.scrollToItem(targetIdx)
         } else {
             listState.scrollToItem(messages.lastIndex)
@@ -325,15 +332,23 @@ fun ChatScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = listState,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .background(MaterialTheme.colorScheme.background)
         ) {
+            if (messages.isEmpty() && isLoading) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
             itemsIndexed(messages, key = { _, msg -> msg.id }) { index, msg ->
                 val showDayHeader = index == 0 ||
                     !TimeFormatter.isSameCalendarDay(messages[index - 1].timestamp, msg.timestamp)
@@ -375,6 +390,8 @@ fun ChatScreen(
                     },
                     onDeleteMessage = { onDeleteMessage(msg.id) }
                 )
+            }
+        }
             }
         }
     }
