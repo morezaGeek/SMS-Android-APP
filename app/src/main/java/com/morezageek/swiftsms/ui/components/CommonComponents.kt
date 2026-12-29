@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.morezageek.swiftsms.data.local.FilterCategory
 import com.morezageek.swiftsms.data.local.FilterMatchType
@@ -52,6 +57,7 @@ import com.morezageek.swiftsms.data.model.SimInfo
 import com.morezageek.swiftsms.data.preferences.BubbleStyle
 import com.morezageek.swiftsms.ui.strings.AppStrings
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
+import com.morezageek.swiftsms.util.TextDirectionHelper
 import kotlin.math.absoluteValue
 
 private val avatarPalette = listOf(
@@ -107,18 +113,23 @@ fun SimBadgeChip(
     simDisplayName: String?,
     isPersian: Boolean,
     showCarrier: Boolean = false,
+    compactNumberOnly: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     if (simSlot == null) return
     val isSim1 = simSlot == 1
     val badgeColor = if (isSim1) Color(0xFF0D8A6A) else Color(0xFF7A4CE0)
-    val label = buildString {
-        append(if (isPersian) "سیم $simSlot" else "SIM $simSlot")
-        if (showCarrier && !simDisplayName.isNullOrBlank() &&
-            !simDisplayName.equals("SIM $simSlot", ignoreCase = true)
-        ) {
-            append(" • ")
-            append(simDisplayName.take(12))
+    val label = if (compactNumberOnly) {
+        simSlot.toString()
+    } else {
+        buildString {
+            append(if (isPersian) "سیم $simSlot" else "SIM $simSlot")
+            if (showCarrier && !simDisplayName.isNullOrBlank() &&
+                !simDisplayName.equals("SIM $simSlot", ignoreCase = true)
+            ) {
+                append(" • ")
+                append(simDisplayName.take(12))
+            }
         }
     }
 
@@ -128,7 +139,10 @@ fun SimBadgeChip(
         color = badgeColor.copy(alpha = 0.14f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compactNumberOnly) 5.dp else 6.dp,
+                vertical = 1.5.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -142,7 +156,7 @@ fun SimBadgeChip(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = badgeColor,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -160,6 +174,7 @@ fun HighlightedText(
     highlightTextColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
+    autoRtl: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val annotated: AnnotatedString = remember(text, query, highlightColor, highlightTextColor) {
@@ -191,14 +206,33 @@ fun HighlightedText(
         }
     }
 
-    Text(
-        text = annotated,
-        style = style,
-        color = color,
-        maxLines = maxLines,
-        overflow = overflow,
-        modifier = modifier
-    )
+    if (autoRtl) {
+        val isRtl = remember(text) { TextDirectionHelper.isRtlText(text) }
+        val resolvedDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+        val resolvedStyle = style.copy(
+            textDirection = if (isRtl) TextDirection.Rtl else TextDirection.Ltr,
+            textAlign = if (isRtl) TextAlign.Right else TextAlign.Left
+        )
+        CompositionLocalProvider(LocalLayoutDirection provides resolvedDirection) {
+            Text(
+                text = annotated,
+                style = resolvedStyle,
+                color = color,
+                maxLines = maxLines,
+                overflow = overflow,
+                modifier = modifier
+            )
+        }
+    } else {
+        Text(
+            text = annotated,
+            style = style,
+            color = color,
+            maxLines = maxLines,
+            overflow = overflow,
+            modifier = modifier
+        )
+    }
 }
 
 fun bubbleShapeFor(style: BubbleStyle, isIncoming: Boolean): Shape = when (style) {

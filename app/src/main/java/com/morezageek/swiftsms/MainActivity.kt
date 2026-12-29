@@ -483,6 +483,8 @@ private fun SwiftSmsApp(
                         onOpenUpdates = { navController.navigate(Routes.UPDATES) },
                         onOpenRulesManager = { navController.navigate(Routes.FILTER_RULES) },
                         onAddFilterRule = viewModel::addFilterRule,
+                        onQuickSpam = viewModel::quickMarkSpam,
+                        onQuickBlock = viewModel::quickBlockSender,
                         onMoveToInbox = viewModel::moveSenderBackToInbox,
                         onMarkRead = viewModel::markThreadAsRead,
                         onDeleteThread = viewModel::deleteThread
@@ -513,6 +515,8 @@ private fun SwiftSmsApp(
                         onOpenUpdates = { navController.navigate(Routes.UPDATES) },
                         onOpenRulesManager = { navController.navigate(Routes.FILTER_RULES) },
                         onAddFilterRule = viewModel::addFilterRule,
+                        onQuickSpam = viewModel::quickMarkSpam,
+                        onQuickBlock = viewModel::quickBlockSender,
                         onMoveToInbox = viewModel::moveSenderBackToInbox,
                         onMarkRead = viewModel::markThreadAsRead,
                         onDeleteThread = viewModel::deleteThread
@@ -543,6 +547,8 @@ private fun SwiftSmsApp(
                         onOpenUpdates = { navController.navigate(Routes.UPDATES) },
                         onOpenRulesManager = { navController.navigate(Routes.FILTER_RULES) },
                         onAddFilterRule = viewModel::addFilterRule,
+                        onQuickSpam = viewModel::quickMarkSpam,
+                        onQuickBlock = viewModel::quickBlockSender,
                         onMoveToInbox = viewModel::moveSenderBackToInbox,
                         onMarkRead = viewModel::markThreadAsRead,
                         onDeleteThread = viewModel::deleteThread
@@ -602,7 +608,8 @@ private fun SwiftSmsApp(
                         },
                         onSendSms = { body, sim -> viewModel.sendSms(address, body, sim) },
                         onResolveDirectSim = viewModel::resolveDirectSimOrNull,
-                        onAddFilterRule = viewModel::addFilterRule,
+                        onQuickSpam = { viewModel.quickMarkSpam(address) },
+                        onQuickBlock = { viewModel.quickBlockSender(address) },
                         onDeleteMessage = viewModel::deleteMessage,
                         onDeleteThread = { viewModel.deleteThread(threadId) },
                         onNotifyUser = viewModel::showMessage
@@ -682,6 +689,7 @@ private fun SwiftSmsApp(
                         activeSims = activeSims,
                         strings = strings,
                         onSimSendModeChange = viewModel::setSimSendMode,
+                        onCompactSimBadgeChange = viewModel::setCompactSimBadge,
                         onBack = { navController.popBackStack() }
                     )
                 }

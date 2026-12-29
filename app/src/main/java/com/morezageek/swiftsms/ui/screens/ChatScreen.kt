@@ -70,16 +70,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.morezageek.swiftsms.data.local.FilterCategory
-import com.morezageek.swiftsms.data.local.FilterMatchType
 import com.morezageek.swiftsms.data.model.SimInfo
 import com.morezageek.swiftsms.data.model.SmsMessageItem
 import com.morezageek.swiftsms.data.preferences.BubbleStyle
 import com.morezageek.swiftsms.data.preferences.SimSendMode
 import com.morezageek.swiftsms.data.preferences.UserSettings
-import com.morezageek.swiftsms.ui.components.AddFilterRuleDialog
 import com.morezageek.swiftsms.ui.components.HighlightedText
 import com.morezageek.swiftsms.ui.components.SimBadgeChip
 import com.morezageek.swiftsms.ui.components.SimPickerDialog
@@ -87,6 +85,7 @@ import com.morezageek.swiftsms.ui.components.bubbleShapeFor
 import com.morezageek.swiftsms.ui.strings.AppStrings
 import com.morezageek.swiftsms.util.OtpExtractor
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
+import com.morezageek.swiftsms.util.TextDirectionHelper
 import com.morezageek.swiftsms.util.TimeFormatter
 import kotlinx.coroutines.launch
 
@@ -104,7 +103,8 @@ fun ChatScreen(
     onBack: () -> Unit,
     onSendSms: (body: String, sim: SimInfo?) -> Unit,
     onResolveDirectSim: () -> SimInfo?,
-    onAddFilterRule: (pattern: String, matchType: FilterMatchType, category: FilterCategory, note: String) -> Unit,
+    onQuickSpam: () -> Unit,
+    onQuickBlock: () -> Unit,
     onDeleteMessage: (smsId: Long) -> Unit,
     onDeleteThread: () -> Unit,
     onNotifyUser: (String) -> Unit
@@ -117,7 +117,6 @@ fun ChatScreen(
     var showSimDialog by remember { mutableStateOf(false) }
     var pendingSendBody by remember { mutableStateOf<String?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
-    var ruleDialogCategory by remember { mutableStateOf<FilterCategory?>(null) }
 
     // In-conversation search state
     var inChatSearchOpen by remember { mutableStateOf(false) }
@@ -258,7 +257,8 @@ fun ChatScreen(
                                     leadingIcon = { Icon(Icons.Rounded.Report, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
-                                        ruleDialogCategory = FilterCategory.SPAM
+                                        onQuickSpam()
+                                        onBack()
                                     }
                                 )
                                 DropdownMenuItem(
@@ -266,7 +266,8 @@ fun ChatScreen(
                                     leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
                                     onClick = {
                                         menuExpanded = false
-                                        ruleDialogCategory = FilterCategory.BLOCKED
+                                        onQuickBlock()
+                                        onBack()
                                     }
                                 )
                                 if (threadId > 0L) {
@@ -363,6 +364,7 @@ fun ChatScreen(
                 MessageBubbleRow(
                     message = msg,
                     bubbleStyle = settings.bubbleStyle,
+                    compactSimBadge = settings.compactSimBadge,
                     strings = strings,
                     searchQuery = inChatQuery,
                     isFocusedHighlight = isFocusedResult,
@@ -395,16 +397,6 @@ fun ChatScreen(
             }
         )
     }
-
-    ruleDialogCategory?.let { cat ->
-        AddFilterRuleDialog(
-            strings = strings,
-            initialAddress = address,
-            initialCategory = cat,
-            onConfirm = onAddFilterRule,
-            onDismiss = { ruleDialogCategory = null }
-        )
-    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -412,6 +404,7 @@ fun ChatScreen(
 private fun MessageBubbleRow(
     message: SmsMessageItem,
     bubbleStyle: BubbleStyle,
+    compactSimBadge: Boolean,
     strings: AppStrings,
     searchQuery: String,
     isFocusedHighlight: Boolean,
@@ -463,12 +456,17 @@ private fun MessageBubbleRow(
                 border = border,
                 tonalElevation = if (bubbleStyle == BubbleStyle.MINIMAL_OUTLINED) 0.dp else 1.dp
             ) {
-                Column(modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
+                val isRtlBody = remember(message.body) { TextDirectionHelper.isRtlText(message.body) }
+                Column(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    horizontalAlignment = if (isRtlBody) Alignment.End else Alignment.Start
+                ) {
                     HighlightedText(
                         text = message.body,
                         query = searchQuery,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = contentColor
+                        color = contentColor,
+                        autoRtl = true
                     )
 
                     if (otp != null) {
@@ -544,7 +542,8 @@ private fun MessageBubbleRow(
                 simSlot = message.simSlot,
                 simDisplayName = message.simDisplayName,
                 isPersian = strings.isPersian,
-                showCarrier = true
+                showCarrier = true,
+                compactNumberOnly = compactSimBadge
             )
             Text(
                 text = TimeFormatter.formatMessageTime(message.timestamp, strings.isPersian),
@@ -595,6 +594,7 @@ fun ChatComposerBar(
     onSendClick: () -> Unit
 ) {
     val isUnicode = remember(text) { text.any { it.code > 127 } }
+    val isRtlInput = remember(text) { TextDirectionHelper.isRtlText(text) }
     val pageLimit = if (isUnicode) 70 else 160
     val multiPageLimit = if (isUnicode) 67 else 153
     val parts = when {
@@ -605,8 +605,8 @@ fun ChatComposerBar(
 
     val simChipLabel = when (settings.simSendMode) {
         SimSendMode.ASK_EVERY_TIME -> strings.askSimChip
-        SimSendMode.ALWAYS_SIM_1 -> if (strings.isPersian) "سیم ۱" else "SIM 1"
-        SimSendMode.ALWAYS_SIM_2 -> if (strings.isPersian) "سیم ۲" else "SIM 2"
+        SimSendMode.ALWAYS_SIM_1 -> if (settings.compactSimBadge) "1" else if (strings.isPersian) "سیم ۱" else "SIM 1"
+        SimSendMode.ALWAYS_SIM_2 -> if (settings.compactSimBadge) "2" else if (strings.isPersian) "سیم ۲" else "SIM 2"
     }
 
     Surface(
@@ -675,6 +675,9 @@ fun ChatComposerBar(
                     value = text,
                     onValueChange = onTextChange,
                     placeholder = { Text(strings.messageHint) },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        textDirection = if (isRtlInput) TextDirection.Rtl else TextDirection.Content
+                    ),
                     maxLines = 5,
                     shape = RoundedCornerShape(22.dp),
                     colors = OutlinedTextFieldDefaults.colors(

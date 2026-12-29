@@ -50,8 +50,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     }
 
                     ACTION_MARK_AS_READ -> {
-                        if (threadId > 0L) {
-                            app.smsRepository.markThreadAsRead(threadId)
+                        if (threadId > 0L || address.isNotBlank()) {
+                            app.smsRepository.markThreadAsRead(threadId, address)
                         }
                         if (notificationId >= 0) app.notificationManager.cancelNotification(notificationId)
                     }

@@ -87,8 +87,9 @@ data class UserSettings(
     val bubbleStyle: BubbleStyle = BubbleStyle.MODERN_ROUNDED,
     val listDensity: ListDensity = ListDensity.STANDARD,
     val showAvatars: Boolean = true,
-    val language: AppLanguage = AppLanguage.PERSIAN,
+    val language: AppLanguage = AppLanguage.ENGLISH,
     val simSendMode: SimSendMode = SimSendMode.ASK_EVERY_TIME,
+    val compactSimBadge: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val notificationSoundEnabled: Boolean = true,
     val notificationSoundUri: String? = null,
@@ -119,6 +120,7 @@ class PreferencesRepository(private val context: Context) {
         val SHOW_AVATARS = booleanPreferencesKey("show_avatars")
         val LANGUAGE = stringPreferencesKey("language")
         val SIM_SEND_MODE = stringPreferencesKey("sim_send_mode")
+        val COMPACT_SIM_BADGE = booleanPreferencesKey("compact_sim_badge")
         val NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
         val NOTIF_SOUND_ENABLED = booleanPreferencesKey("notif_sound_enabled")
         val NOTIF_SOUND_URI = stringPreferencesKey("notif_sound_uri")
@@ -160,9 +162,10 @@ class PreferencesRepository(private val context: Context) {
                 ?: ListDensity.STANDARD,
             showAvatars = prefs[Keys.SHOW_AVATARS] ?: true,
             language = prefs[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
-                ?: AppLanguage.PERSIAN,
+                ?: AppLanguage.ENGLISH,
             simSendMode = prefs[Keys.SIM_SEND_MODE]?.let { runCatching { SimSendMode.valueOf(it) }.getOrNull() }
                 ?: SimSendMode.ASK_EVERY_TIME,
+            compactSimBadge = prefs[Keys.COMPACT_SIM_BADGE] ?: true,
             notificationsEnabled = prefs[Keys.NOTIF_ENABLED] ?: true,
             notificationSoundEnabled = prefs[Keys.NOTIF_SOUND_ENABLED] ?: true,
             notificationSoundUri = prefs[Keys.NOTIF_SOUND_URI]?.takeIf { it.isNotBlank() },
@@ -214,6 +217,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setSimSendMode(mode: SimSendMode) {
         context.dataStore.edit { it[Keys.SIM_SEND_MODE] = mode.name }
+    }
+
+    suspend fun setCompactSimBadge(compact: Boolean) {
+        context.dataStore.edit { it[Keys.COMPACT_SIM_BADGE] = compact }
     }
 
     suspend fun setNotificationsEnabled(enabled: Boolean) {

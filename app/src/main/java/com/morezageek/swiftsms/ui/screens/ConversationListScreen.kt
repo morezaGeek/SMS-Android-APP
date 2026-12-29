@@ -101,8 +101,10 @@ fun ConversationListScreen(
     onOpenUpdates: () -> Unit,
     onOpenRulesManager: () -> Unit,
     onAddFilterRule: (pattern: String, matchType: FilterMatchType, category: FilterCategory, note: String) -> Unit,
+    onQuickSpam: (address: String) -> Unit,
+    onQuickBlock: (address: String) -> Unit,
     onMoveToInbox: (address: String) -> Unit,
-    onMarkRead: (threadId: Long) -> Unit,
+    onMarkRead: (threadId: Long, address: String) -> Unit,
     onDeleteThread: (threadId: Long) -> Unit
 ) {
     var searchExpanded by remember { mutableStateOf(searchQuery.isNotEmpty()) }
@@ -328,10 +330,10 @@ fun ConversationListScreen(
                                     highlightQuery = searchQuery,
                                     showCategoryPill = true,
                                     onClick = { onConversationClick(conv.threadId, conv.address, null) },
-                                    onMarkSpam = { ruleDialogTarget = conv.address to FilterCategory.SPAM },
-                                    onBlock = { ruleDialogTarget = conv.address to FilterCategory.BLOCKED },
+                                    onMarkSpam = { onQuickSpam(conv.address) },
+                                    onBlock = { onQuickBlock(conv.address) },
                                     onMoveToInbox = { onMoveToInbox(conv.address) },
-                                    onMarkRead = { onMarkRead(conv.threadId) },
+                                    onMarkRead = { onMarkRead(conv.threadId, conv.address) },
                                     onDelete = { onDeleteThread(conv.threadId) }
                                 )
                             }
@@ -345,6 +347,7 @@ fun ConversationListScreen(
                                 SearchMessageRow(
                                     result = msg,
                                     query = searchQuery,
+                                    compactSimBadge = settings.compactSimBadge,
                                     strings = strings,
                                     onClick = {
                                         onConversationClick(msg.threadId, msg.address, msg.messageId)
@@ -382,10 +385,10 @@ fun ConversationListScreen(
                                 highlightQuery = "",
                                 showCategoryPill = false,
                                 onClick = { onConversationClick(conv.threadId, conv.address, null) },
-                                onMarkSpam = { ruleDialogTarget = conv.address to FilterCategory.SPAM },
-                                onBlock = { ruleDialogTarget = conv.address to FilterCategory.BLOCKED },
+                                onMarkSpam = { onQuickSpam(conv.address) },
+                                onBlock = { onQuickBlock(conv.address) },
                                 onMoveToInbox = { onMoveToInbox(conv.address) },
-                                onMarkRead = { onMarkRead(conv.threadId) },
+                                onMarkRead = { onMarkRead(conv.threadId, conv.address) },
                                 onDelete = { onDeleteThread(conv.threadId) }
                             )
                         }
@@ -421,6 +424,7 @@ private fun SearchSectionHeader(title: String) {
 private fun SearchMessageRow(
     result: SearchMessageResult,
     query: String,
+    compactSimBadge: Boolean,
     strings: AppStrings,
     onClick: () -> Unit
 ) {
@@ -460,7 +464,8 @@ private fun SearchMessageRow(
                 SimBadgeChip(
                     simSlot = result.simSlot,
                     simDisplayName = result.simDisplayName,
-                    isPersian = strings.isPersian
+                    isPersian = strings.isPersian,
+                    compactNumberOnly = compactSimBadge
                 )
                 Text(
                     text = TimeFormatter.formatConversationDate(result.timestamp, strings.isPersian),
@@ -475,7 +480,9 @@ private fun SearchMessageRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            autoRtl = true,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -569,7 +576,8 @@ private fun ConversationRow(
                         SimBadgeChip(
                             simSlot = item.lastSimSlot,
                             simDisplayName = item.lastSimDisplayName,
-                            isPersian = strings.isPersian
+                            isPersian = strings.isPersian,
+                            compactNumberOnly = settings.compactSimBadge
                         )
                         Text(
                             text = TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian),
@@ -595,6 +603,7 @@ private fun ConversationRow(
                         color = if (hasUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = if (settings.listDensity == ListDensity.COZY) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
+                        autoRtl = true,
                         modifier = Modifier.weight(1f)
                     )
 

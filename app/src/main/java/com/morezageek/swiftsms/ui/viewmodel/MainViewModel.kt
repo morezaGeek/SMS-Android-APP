@@ -114,7 +114,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateStatus: StateFlow<UpdateStatus> = _updateStatus.asStateFlow()
 
     private val _changelogReleases = MutableStateFlow<List<GitHubReleaseInfo>>(
-        LocalChangelogData.getBundledReleases(isPersian = true)
+        LocalChangelogData.getBundledReleases(isPersian = false)
     )
     val changelogReleases: StateFlow<List<GitHubReleaseInfo>> = _changelogReleases.asStateFlow()
 
@@ -208,11 +208,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openThread(threadId: Long, address: String) {
         _activeThreadId.value = threadId
         _activeThreadAddress.value = address
+        _allConversations.value = _allConversations.value.map { conv ->
+            if (conv.threadId == threadId || (address.isNotBlank() && conv.address == address)) {
+                conv.copy(unreadCount = 0)
+            } else {
+                conv
+            }
+        }
         viewModelScope.launch {
             val resolvedThreadId = if (threadId > 0L) threadId else smsRepo.getOrCreateThreadId(address)
             _activeThreadId.value = resolvedThreadId
-            if (resolvedThreadId > 0L) {
-                smsRepo.markThreadAsRead(resolvedThreadId)
+            if (resolvedThreadId > 0L || address.isNotBlank()) {
+                smsRepo.markThreadAsRead(resolvedThreadId, address)
                 notificationManager.cancelForThread(resolvedThreadId, address)
             }
             _activeMessages.value = smsRepo.loadMessagesForThread(resolvedThreadId, address)
@@ -292,6 +299,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun quickMarkSpam(address: String) {
+        addFilterRule(
+            pattern = address,
+            matchType = FilterMatchType.EXACT,
+            category = FilterCategory.SPAM,
+            note = ""
+        )
+    }
+
+    fun quickBlockSender(address: String) {
+        addFilterRule(
+            pattern = address,
+            matchType = FilterMatchType.EXACT,
+            category = FilterCategory.BLOCKED,
+            note = ""
+        )
+    }
+
     fun removeFilterRule(ruleId: Long) {
         viewModelScope.launch {
             ruleDao.deleteById(ruleId)
@@ -308,9 +333,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun markThreadAsRead(threadId: Long) {
+    fun markThreadAsRead(threadId: Long, address: String = "") {
+        // Optimistically clear unread badge immediately for crisp UI response
+        _allConversations.value = _allConversations.value.map { conv ->
+            if (conv.threadId == threadId || (address.isNotBlank() && conv.address == address)) {
+                conv.copy(unreadCount = 0)
+            } else {
+                conv
+            }
+        }
         viewModelScope.launch {
-            smsRepo.markThreadAsRead(threadId)
+            val updated = smsRepo.markThreadAsRead(threadId, address)
+            notificationManager.cancelForThread(threadId, address)
+            if (!updated && !smsRepo.isDefaultSmsApp()) {
+                _snackbarMessage.value = if (settings.value.isPersian) {
+                    "برای علامت‌گذاری خوانده‌شده، SwiftSMS را پیش‌فرض پیامک کنید"
+                } else {
+                    "Set SwiftSMS as Default SMS app to mark as read"
+                }
+            }
             loadConversationsInternal(filterRules.value)
         }
     }
@@ -360,6 +401,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setShowAvatars(show: Boolean) = viewModelScope.launch { prefsRepo.setShowAvatars(show) }
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { prefsRepo.setLanguage(language) }
     fun setSimSendMode(mode: SimSendMode) = viewModelScope.launch { prefsRepo.setSimSendMode(mode) }
+    fun setCompactSimBadge(compact: Boolean) = viewModelScope.launch { prefsRepo.setCompactSimBadge(compact) }
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAutoCheckUpdates(enabled) }
 
     // Notification Preferences

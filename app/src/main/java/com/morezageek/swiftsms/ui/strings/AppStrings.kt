@@ -54,9 +54,12 @@ class AppStrings(val isPersian: Boolean) {
     val chooseSimTitle = if (isPersian) "ارسال پیامک با کدام سیم‌کارت؟" else "Send SMS with which SIM?"
     val chooseSimSubtitle = if (isPersian) "سیم‌کارت مورد نظر برای ارسال این پیام را انتخاب کنید" else "Choose the SIM card to send this message"
     val simSettingsTitle = if (isPersian) "تنظیمات دو سیم‌کارت" else "Dual-SIM Settings"
-    val simSettingsDesc = if (isPersian) "انتخاب سیم‌کارت هنگام ارسال و نمایش سیم‌کارت دریافتی" else "Choose SIM prompt behavior and view active SIM cards"
+    val simSettingsDesc = if (isPersian) "انتخاب سیم‌کارت هنگام ارسال و نمایش سیم‌کارت دریافتی" else "Choose SIM prompt behavior and SIM badge display"
     val activeSimsLabel = if (isPersian) "سیم‌کارت‌های فعال دستگاه" else "Active SIM Cards"
     val askSimChip = if (isPersian) "انتخاب سیم" else "Ask SIM"
+    val simDisplayTitle = if (isPersian) "نمایش برچسب سیم‌کارت" else "SIM Badge Display"
+    val compactSimBadgeLabel = if (isPersian) "نمایش خلاصه (فقط ۱ و ۲)" else "Compact SIM badge (1 / 2 only)"
+    val compactSimBadgeDesc = if (isPersian) "برای خلوت‌تر شدن چت و لیست، به‌جای نام اپراتور فقط عدد ۱ یا ۲ نمایش داده شود" else "Show only 1 or 2 instead of full SIM & carrier name"
 
     // Spam & Block
     val addToSpam = if (isPersian) "افزودن به اسپم" else "Mark as Spam"

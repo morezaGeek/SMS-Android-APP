@@ -32,7 +32,29 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
-        val notes = if (isPersian) {
+        val v101Notes = if (isPersian) {
+            """
+            ### بهبودها و رفع اشکالات نسخه ۱.۰.۱
+            - راست‌چین‌سازی خودکار (RTL) برای پیامک‌های فارسی و عربی حتی زمانی که زبان رابط کاربری انگلیسی باشد
+            - افزودن گزینه «نمایش خلاصه سیم‌کارت (فقط ۱ و ۲)» در تنظیمات دو سیم‌کارت برای خلوت‌تر شدن صفحه چت و لیست پیام‌ها
+            - رفع مشکل نمایش بنر «برنامه پیش‌فرض پیامک نیست» در اندروید ۱۰ به بالا (پشتیبانی کامل از RoleManager)
+            - رفع مشکل پاک نشدن شمارنده پیام‌های خوانده‌نشده پس از لمس Mark as Read
+            - انتقال فوری و تک‌کلیکی به اسپم (Mark as Spam) یا مسدود (Block) بدون پرسیدن سوال اضافه
+            - تنظیم زبان پیش‌فرض برنامه روی انگلیسی (با امکان تغییر به فارسی در تنظیمات ظاهر)
+            """.trimIndent()
+        } else {
+            """
+            ### Improvements & Fixes in v1.0.1
+            - Automatic Right-to-Left (RTL) text direction & alignment for Persian/Arabic SMS messages even when the UI language is English
+            - Added Compact SIM Badge option (show only `1` / `2`) in Dual-SIM Settings for a cleaner chat and conversation list
+            - Fixed false "Not default SMS app" banner on Android 10+ / MIUI / HyperOS using `RoleManager.isRoleHeld(ROLE_SMS)`
+            - Fixed Mark as Read so unread message count badges clear immediately and reliably
+            - Instant one-tap Mark as Spam and Block Sender without confirmation popup dialogs
+            - Set English as default app language (Persian RTL remains available in Appearance Settings)
+            """.trimIndent()
+        }
+
+        val v100Notes = if (isPersian) {
             """
             ### انتشار اولیه SwiftSMS
             - سرعت بالا و رابط کاربری مدرن Material 3 با پشتیبانی کامل از زبان فارسی و انگلیسی
@@ -60,9 +82,20 @@ object LocalChangelogData {
 
         return listOf(
             GitHubReleaseInfo(
+                tagName = "v1.0.1",
+                title = if (isPersian) "نسخه ۱.۰.۱ — راست‌چین پیام‌های فارسی و بهبودهای کاربری" else "v1.0.1 — Auto-RTL Persian SMS, Compact SIM & Fixes",
+                body = v101Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.1",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
+            GitHubReleaseInfo(
                 tagName = "v1.0.0",
                 title = if (isPersian) "نسخه ۱.۰.۰ — انتشار اولیه" else "v1.0.0 — Initial Release",
-                body = notes,
+                body = v100Notes,
                 publishedAt = "2026-12-29",
                 htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.0",
                 apkDownloadUrl = null,

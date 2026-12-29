@@ -2,6 +2,16 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.1] - 2026-12-29
+
+### Improvements & Fixes
+- **Automatic RTL for Persian/Arabic SMS**: Messages containing Persian or Arabic script now render Right-to-Left (RTL) with proper right-alignment and punctuation placement even when the app UI is in English.
+- **Compact SIM Badge Setting (`1` / `2` only)**: Added a toggle in **Settings → Dual-SIM Settings** to display compact `1` / `2` SIM badges instead of full carrier names for a cleaner interface.
+- **Fixed Default SMS App Detection**: Uses `RoleManager.isRoleHeld(ROLE_SMS)` on Android 10+ so the "Not default SMS app" banner disappears immediately once SwiftSMS is set as default.
+- **Fixed Mark as Read Unread Badge**: Tapping **Mark as read** (or opening a thread) now reliably updates Android's SMS database and immediately clears the unread count badge.
+- **Instant One-Tap Spam & Block**: Tapping **Mark as Spam** or **Block Sender** moves the sender immediately without confirmation dialogs.
+- **English Default UI**: Default language is now English (LTR), with Persian (RTL) selectable anytime in Appearance Settings.
+
 ## [v1.0.0] - 2026-12-29
 
 ### امکانات نسخه اولیه / Initial Release

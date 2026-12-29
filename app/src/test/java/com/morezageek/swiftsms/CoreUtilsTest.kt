@@ -2,6 +2,7 @@ package com.morezageek.swiftsms
 
 import com.morezageek.swiftsms.updater.SemVerComparator
 import com.morezageek.swiftsms.util.OtpExtractor
+import com.morezageek.swiftsms.util.TextDirectionHelper
 import com.morezageek.swiftsms.util.TimeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,5 +41,13 @@ class CoreUtilsTest {
         // 2026-12-29 is 1405-10-08
         val dec29 = TimeFormatter.gregorianToJalali(2026, 12, 29)
         assertEquals(TimeFormatter.JalaliDate(1405, 10, 8), dec29)
+    }
+
+    @Test
+    fun detectsPersianAndArabicRtlTextAccurately() {
+        assertTrue(TextDirectionHelper.isRtlText("همکار گرامی سلام! خرید کنید."))
+        assertTrue(TextDirectionHelper.isRtlText("IR-MCI: مشترک گرامی اعتبار شما فعال شد https://mci.ir/etebar"))
+        assertFalse(TextDirectionHelper.isRtlText("Your verification code is 123456"))
+        assertFalse(TextDirectionHelper.isRtlText("https://example.com 12345"))
     }
 }

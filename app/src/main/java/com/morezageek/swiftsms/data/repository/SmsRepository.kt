@@ -1,11 +1,13 @@
 package com.morezageek.swiftsms.data.repository
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
@@ -45,8 +47,15 @@ class SmsRepository(
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun isDefaultSmsApp(): Boolean =
-        Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    fun isDefaultSmsApp(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            if (roleManager != null && roleManager.isRoleHeld(RoleManager.ROLE_SMS)) {
+                return true
+            }
+        }
+        return Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    }
 
     /**
      * Emits whenever Android's SMS content provider changes.
@@ -538,21 +547,54 @@ class SmsRepository(
             }
         }
 
-    suspend fun markThreadAsRead(threadId: Long) = withContext(Dispatchers.IO) {
-        if (threadId <= 0L || !isDefaultSmsApp()) return@withContext
-        val values = ContentValues().apply {
-            put(Telephony.Sms.READ, 1)
-            put(Telephony.Sms.SEEN, 1)
+    suspend fun markThreadAsRead(threadId: Long, address: String? = null): Boolean =
+        withContext(Dispatchers.IO) {
+            if (threadId <= 0L && address.isNullOrBlank()) return@withContext false
+            val values = ContentValues().apply {
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.SEEN, 1)
+            }
+            var updated = 0
+            if (threadId > 0L) {
+                updated += runCatching {
+                    context.contentResolver.update(
+                        Telephony.Sms.CONTENT_URI,
+                        values,
+                        "${Telephony.Sms.THREAD_ID} = ? AND (${Telephony.Sms.READ} = 0 OR ${Telephony.Sms.READ} IS NULL OR ${Telephony.Sms.SEEN} = 0)",
+                        arrayOf(threadId.toString())
+                    )
+                }.getOrDefault(0)
+
+                if (updated == 0) {
+                    updated += runCatching {
+                        context.contentResolver.update(
+                            Telephony.Sms.Inbox.CONTENT_URI,
+                            values,
+                            "${Telephony.Sms.THREAD_ID} = ?",
+                            arrayOf(threadId.toString())
+                        )
+                    }.getOrDefault(0)
+                }
+            }
+
+            if (updated == 0 && !address.isNullOrBlank()) {
+                updated += runCatching {
+                    context.contentResolver.update(
+                        Telephony.Sms.Inbox.CONTENT_URI,
+                        values,
+                        "${Telephony.Sms.ADDRESS} = ?",
+                        arrayOf(address)
+                    )
+                }.getOrDefault(0)
+            }
+
+            if (updated > 0) {
+                runCatching {
+                    context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
+                }
+            }
+            updated > 0
         }
-        runCatching {
-            context.contentResolver.update(
-                Telephony.Sms.CONTENT_URI,
-                values,
-                "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0",
-                arrayOf(threadId.toString())
-            )
-        }
-    }
 
     suspend fun deleteMessage(smsId: Long): Boolean = withContext(Dispatchers.IO) {
         if (smsId <= 0L || !isDefaultSmsApp()) return@withContext false

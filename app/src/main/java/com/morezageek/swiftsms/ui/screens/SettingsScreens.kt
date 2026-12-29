@@ -357,7 +357,7 @@ fun AppearanceSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true)
+                                SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
                                 Text(
                                     text = if (strings.isPersian) "۱۴:۳۲" else "14:32",
                                     style = MaterialTheme.typography.labelSmall,
@@ -384,7 +384,7 @@ fun AppearanceSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                SimBadgeChip(2, "MCI", strings.isPersian, showCarrier = true)
+                                SimBadgeChip(2, "MCI", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
                                 Text(
                                     text = if (strings.isPersian) "۱۴:۳۳" else "14:33",
                                     style = MaterialTheme.typography.labelSmall,
@@ -817,6 +817,7 @@ fun DualSimSettingsScreen(
     activeSims: List<SimInfo>,
     strings: AppStrings,
     onSimSendModeChange: (SimSendMode) -> Unit,
+    onCompactSimBadgeChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
@@ -855,7 +856,13 @@ fun DualSimSettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                SimBadgeChip(sim.slotNumber, sim.carrierName, strings.isPersian, showCarrier = true)
+                                SimBadgeChip(
+                                    simSlot = sim.slotNumber,
+                                    simDisplayName = sim.carrierName,
+                                    isPersian = strings.isPersian,
+                                    showCarrier = true,
+                                    compactNumberOnly = false
+                                )
                                 if (sim.phoneNumber.isNotBlank()) {
                                     Text(
                                         text = sim.phoneNumber,
@@ -865,6 +872,55 @@ fun DualSimSettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            item {
+                SectionCard(title = strings.simDisplayTitle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.compactSimBadgeLabel,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = strings.compactSimBadgeDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Switch(
+                            checked = settings.compactSimBadge,
+                            onCheckedChange = onCompactSimBadgeChange
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SimBadgeChip(
+                            simSlot = 1,
+                            simDisplayName = "IR-MCI",
+                            isPersian = strings.isPersian,
+                            showCarrier = true,
+                            compactNumberOnly = settings.compactSimBadge
+                        )
+                        SimBadgeChip(
+                            simSlot = 2,
+                            simDisplayName = "Irancell",
+                            isPersian = strings.isPersian,
+                            showCarrier = true,
+                            compactNumberOnly = settings.compactSimBadge
+                        )
                     }
                 }
             }
