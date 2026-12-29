@@ -1,0 +1,44 @@
+package com.morezageek.swiftsms
+
+import com.morezageek.swiftsms.updater.SemVerComparator
+import com.morezageek.swiftsms.util.OtpExtractor
+import com.morezageek.swiftsms.util.TimeFormatter
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreUtilsTest {
+
+    @Test
+    fun extractsPersianAndEnglishOtpCodes() {
+        assertEquals("482910", OtpExtractor.extractOtp("کد تایید شما: ۴۸۲۹۱۰"))
+        assertEquals("75391", OtpExtractor.extractOtp("رمز پویا: 75391 - محرمانه"))
+        assertEquals("123456", OtpExtractor.extractOtp("Your verification code is 123456"))
+        assertEquals("908172", OtpExtractor.extractOtp("G-908172 is your Google verification code."))
+        assertNull(OtpExtractor.extractOtp("سلام، فردا ساعت ۵ می‌بینمت"))
+    }
+
+    @Test
+    fun comparesSemanticVersionsCorrectly() {
+        assertTrue(SemVerComparator.isNewer("v1.0.1", "1.0.0"))
+        assertTrue(SemVerComparator.isNewer("v1.2.0", "v1.1.9"))
+        assertTrue(SemVerComparator.isNewer("2.0.0", "1.9.9"))
+        assertTrue(SemVerComparator.isNewer("1.0.0", "1.0.0-beta.1"))
+        assertFalse(SemVerComparator.isNewer("v1.0.0", "1.0.0"))
+        assertFalse(SemVerComparator.isNewer("v0.9.9", "1.0.0"))
+        assertTrue(SemVerComparator.isSame("v1.0.0", "1.0.0"))
+    }
+
+    @Test
+    fun convertsGregorianToJalaliAccurately() {
+        // 2026-03-21 is 1405-01-01 (Nowruz 1405)
+        val nowruz = TimeFormatter.gregorianToJalali(2026, 3, 21)
+        assertEquals(TimeFormatter.JalaliDate(1405, 1, 1), nowruz)
+
+        // 2026-12-29 is 1405-10-08
+        val dec29 = TimeFormatter.gregorianToJalali(2026, 12, 29)
+        assertEquals(TimeFormatter.JalaliDate(1405, 10, 8), dec29)
+    }
+}

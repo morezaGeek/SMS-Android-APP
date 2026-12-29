@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Speech bubble -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,32 C25.6,32 22,35.6 22,40 L22,64 C22,68.4 25.6,72 30,72 L36,72 L36,81 L48,72 L78,72 C82.4,72 86,68.4 86,64 L86,40 C86,35.6 82.4,32 78,32 Z" />
+    <!-- Lightning bolt inside bubble for SwiftSMS -->
+    <path
+        android:fillColor="#0F6CBD"
+        android:pathData="M57,39 L44,54 L53,54 L50,65 L64,50 L55,50 Z" />
+</vector>
