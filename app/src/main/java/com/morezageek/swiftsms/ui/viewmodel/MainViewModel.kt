@@ -30,6 +30,8 @@ import com.morezageek.swiftsms.updater.LocalChangelogData
 import com.morezageek.swiftsms.updater.SemVerComparator
 import com.morezageek.swiftsms.updater.UpdateStatus
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
+import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,10 +41,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+@Immutable
+data class CategorizedConversations(
+    val all: List<ConversationItem> = emptyList(),
+    val inbox: List<ConversationItem> = emptyList(),
+    val spam: List<ConversationItem> = emptyList(),
+    val blocked: List<ConversationItem> = emptyList()
+)
 
 data class ActiveChatState(
     val threadId: Long = -1L,
@@ -74,7 +86,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val filterRules: StateFlow<List<FilterRuleEntity>> = ruleDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // Optimistic rule overlay applied synchronously in-memory so Spam/Block moves in <1 frame (0ms delay)
+    // Optimistic rule overlay applied synchronously so Spam/Block reacts on the very first frame
     private val _optimisticAddedRules = MutableStateFlow<List<FilterRuleEntity>>(emptyList())
     private val _optimisticRemovedRuleIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _optimisticClearedSenders = MutableStateFlow<Set<String>>(emptySet())
@@ -82,6 +94,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Raw conversations loaded from Android Telephony.Sms ONLY when SMS DB changes (never re-queried on rule change!)
     private val _rawConversations = MutableStateFlow<List<ConversationItem>>(emptyList())
 
+    // Deduplicated by normalized rule signature so persisting an optimistic rule into Room emits ZERO duplicate work mid-animation!
     private val effectiveRules: StateFlow<List<FilterRuleEntity>> = combine(
         filterRules,
         _optimisticAddedRules,
@@ -92,41 +105,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             rule.id !in removedIds && clearedSenders.none { addr -> PhoneNumberMatcher.matchesRule(addr, rule) }
         }
         added + filtered
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+        .distinctUntilChangedBy { list ->
+            list.mapTo(HashSet(list.size)) {
+                Triple(PhoneNumberMatcher.normalize(it.pattern), it.matchType, it.category)
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // Pure in-memory instant categorization (0ms lag on Mark as Spam / Block / Move to Inbox!)
-    val allConversations: StateFlow<List<ConversationItem>> = combine(
+    // Single-pass background categorization using pre-compiled rules (0ms main-thread blocking!)
+    private val categorizedConversations: StateFlow<CategorizedConversations> = combine(
         _rawConversations,
         effectiveRules
     ) { rawList, rules ->
-        rawList.map { conv ->
-            val matchedRule = PhoneNumberMatcher.findMatchingRule(conv.address, rules)
-            val category = matchedRule?.category?.toConversationCategory() ?: ConversationCategory.INBOX
-            if (conv.category == category &&
-                conv.matchedRuleId == matchedRule?.id &&
-                conv.matchedRulePattern == matchedRule?.pattern
-            ) {
-                conv
-            } else {
-                conv.copy(
-                    category = category,
-                    matchedRuleId = matchedRule?.id,
-                    matchedRulePattern = matchedRule?.pattern
-                )
+        if (rawList.isEmpty()) {
+            CategorizedConversations()
+        } else {
+            val compiled = PhoneNumberMatcher.compileRules(rules)
+            val all = ArrayList<ConversationItem>(rawList.size)
+            val inbox = ArrayList<ConversationItem>(rawList.size)
+            val spam = ArrayList<ConversationItem>()
+            val blocked = ArrayList<ConversationItem>()
+
+            for (conv in rawList) {
+                val matchedRule = PhoneNumberMatcher.findMatchingCompiledRule(conv.address, compiled)
+                val category = matchedRule?.category?.toConversationCategory() ?: ConversationCategory.INBOX
+                val item = if (conv.category == category &&
+                    conv.matchedRuleId == matchedRule?.id &&
+                    conv.matchedRulePattern == matchedRule?.pattern
+                ) {
+                    conv
+                } else {
+                    conv.copy(
+                        category = category,
+                        matchedRuleId = matchedRule?.id,
+                        matchedRulePattern = matchedRule?.pattern
+                    )
+                }
+                all.add(item)
+                when (category) {
+                    ConversationCategory.INBOX -> inbox.add(item)
+                    ConversationCategory.SPAM -> spam.add(item)
+                    ConversationCategory.BLOCKED -> blocked.add(item)
+                }
             }
+            CategorizedConversations(all = all, inbox = inbox, spam = spam, blocked = blocked)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, CategorizedConversations())
 
-    val inboxConversations: StateFlow<List<ConversationItem>> = allConversations
-        .map { list -> list.filter { it.category == ConversationCategory.INBOX } }
+    val allConversations: StateFlow<List<ConversationItem>> = categorizedConversations
+        .map { it.all }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val spamConversations: StateFlow<List<ConversationItem>> = allConversations
-        .map { list -> list.filter { it.category == ConversationCategory.SPAM } }
+    val inboxConversations: StateFlow<List<ConversationItem>> = categorizedConversations
+        .map { it.inbox }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val blockedConversations: StateFlow<List<ConversationItem>> = allConversations
-        .map { list -> list.filter { it.category == ConversationCategory.BLOCKED } }
+    val spamConversations: StateFlow<List<ConversationItem>> = categorizedConversations
+        .map { it.spam }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val blockedConversations: StateFlow<List<ConversationItem>> = categorizedConversations
+        .map { it.blocked }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _activeSims = MutableStateFlow<List<SimInfo>>(emptyList())
@@ -546,6 +589,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setBubbleStyle(style: BubbleStyle) = viewModelScope.launch { prefsRepo.setBubbleStyle(style) }
     fun setListDensity(density: ListDensity) = viewModelScope.launch { prefsRepo.setListDensity(density) }
     fun setShowAvatars(show: Boolean) = viewModelScope.launch { prefsRepo.setShowAvatars(show) }
+    fun setAnimationsEnabled(enabled: Boolean) = viewModelScope.launch { prefsRepo.setAnimationsEnabled(enabled) }
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { prefsRepo.setLanguage(language) }
     fun setSimSendMode(mode: SimSendMode) = viewModelScope.launch { prefsRepo.setSimSendMode(mode) }
     fun setCompactSimBadge(compact: Boolean) = viewModelScope.launch { prefsRepo.setCompactSimBadge(compact) }
@@ -567,19 +611,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
     }
 
-    fun setNotificationVibrationEnabled(enabled: Boolean) = viewModelScope.launch {
-        prefsRepo.setNotificationVibrationEnabled(enabled)
-        val updated = prefsRepo.getSettings()
-        notificationManager.ensureNotificationChannel(updated)
+    fun setNotificationVibrationEnabled(enabled: Boolean) {
         if (enabled) {
-            notificationManager.previewVibration(updated.notificationVibrationPattern)
+            notificationManager.previewVibration(settings.value.notificationVibrationPattern)
+        }
+        viewModelScope.launch {
+            prefsRepo.setNotificationVibrationEnabled(enabled)
+            notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
         }
     }
 
-    fun setNotificationVibrationPattern(pattern: VibrationPattern) = viewModelScope.launch {
+    fun setNotificationVibrationPattern(pattern: VibrationPattern) {
+        // Trigger vibration preview immediately on the touch frame (0ms delay)
         notificationManager.previewVibration(pattern)
-        prefsRepo.setNotificationVibrationPattern(pattern)
-        notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
+        viewModelScope.launch {
+            prefsRepo.setNotificationVibrationPattern(pattern)
+            notificationManager.ensureNotificationChannel(prefsRepo.getSettings())
+        }
     }
 
     fun toggleNotificationAction(action: NotificationActionType) = viewModelScope.launch {

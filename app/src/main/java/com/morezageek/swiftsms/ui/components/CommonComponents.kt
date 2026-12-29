@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -278,19 +279,159 @@ fun HighlightedText(
 
 fun bubbleShapeFor(style: BubbleStyle, isIncoming: Boolean): Shape = when (style) {
     BubbleStyle.MODERN_ROUNDED -> if (isIncoming) {
-        RoundedCornerShape(topStart = 6.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+        RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     } else {
-        RoundedCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 18.dp)
+        RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
+    }
+
+    BubbleStyle.MESSENGER_TAIL -> if (isIncoming) {
+        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 4.dp)
+    } else {
+        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 4.dp, bottomStart = 20.dp)
     }
 
     BubbleStyle.CLASSIC -> if (isIncoming) {
-        RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 12.dp)
+        RoundedCornerShape(topStart = 2.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp)
     } else {
-        RoundedCornerShape(topStart = 12.dp, topEnd = 4.dp, bottomEnd = 12.dp, bottomStart = 12.dp)
+        RoundedCornerShape(topStart = 6.dp, topEnd = 2.dp, bottomEnd = 6.dp, bottomStart = 6.dp)
     }
 
     BubbleStyle.MINIMAL_OUTLINED -> RoundedCornerShape(14.dp)
-    BubbleStyle.PILL -> RoundedCornerShape(24.dp)
+    BubbleStyle.PILL -> RoundedCornerShape(28.dp)
+    BubbleStyle.GRADIENT -> if (isIncoming) {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
+    } else {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 6.dp, bottomStart = 18.dp)
+    }
+    BubbleStyle.ELEVATED_CARD -> RoundedCornerShape(14.dp)
+    BubbleStyle.FLAT_ACCENT -> RoundedCornerShape(4.dp)
+}
+
+/**
+ * Shared styled chat bubble container used in both ChatScreen and Appearance Live Preview
+ * so every BubbleStyle looks genuinely distinct and 100% consistent.
+ */
+@Composable
+fun ChatBubbleSurface(
+    style: BubbleStyle,
+    isIncoming: Boolean,
+    isFocusedHighlight: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable (contentColor: Color, linkColor: Color) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = bubbleShapeFor(style, isIncoming)
+
+    val containerColor = when (style) {
+        BubbleStyle.MODERN_ROUNDED -> if (isIncoming) scheme.surfaceContainerHigh else scheme.primary
+        BubbleStyle.MESSENGER_TAIL -> if (isIncoming) scheme.surfaceContainer else scheme.primary
+        BubbleStyle.CLASSIC -> if (isIncoming) scheme.surfaceContainer else scheme.primary
+        BubbleStyle.MINIMAL_OUTLINED -> scheme.surface
+        BubbleStyle.PILL -> if (isIncoming) scheme.secondaryContainer else scheme.primaryContainer
+        BubbleStyle.GRADIENT -> Color.Transparent
+        BubbleStyle.ELEVATED_CARD -> scheme.surfaceContainer
+        BubbleStyle.FLAT_ACCENT -> if (isIncoming) scheme.surfaceContainer else scheme.primaryContainer.copy(alpha = 0.65f)
+    }
+
+    val contentColor = when (style) {
+        BubbleStyle.MODERN_ROUNDED, BubbleStyle.MESSENGER_TAIL, BubbleStyle.CLASSIC, BubbleStyle.GRADIENT ->
+            if (isIncoming) scheme.onSurface else scheme.onPrimary
+        BubbleStyle.MINIMAL_OUTLINED ->
+            if (isIncoming) scheme.onSurface else scheme.primary
+        BubbleStyle.PILL ->
+            if (isIncoming) scheme.onSecondaryContainer else scheme.onPrimaryContainer
+        BubbleStyle.ELEVATED_CARD -> scheme.onSurface
+        BubbleStyle.FLAT_ACCENT ->
+            if (isIncoming) scheme.onSurface else scheme.onPrimaryContainer
+    }
+
+    val linkColor = when (style) {
+        BubbleStyle.MODERN_ROUNDED, BubbleStyle.MESSENGER_TAIL, BubbleStyle.CLASSIC, BubbleStyle.GRADIENT ->
+            if (isIncoming) scheme.primary else scheme.onPrimary
+        else -> scheme.primary
+    }
+
+    val border = when {
+        isFocusedHighlight -> BorderStroke(2.dp, scheme.tertiary)
+        style == BubbleStyle.MINIMAL_OUTLINED -> BorderStroke(
+            width = 1.8.dp,
+            color = if (isIncoming) scheme.outline else scheme.primary
+        )
+        style == BubbleStyle.CLASSIC -> BorderStroke(
+            width = 1.dp,
+            color = if (isIncoming) scheme.outlineVariant else scheme.primary
+        )
+        style == BubbleStyle.MESSENGER_TAIL && isIncoming -> BorderStroke(1.dp, scheme.outlineVariant)
+        style == BubbleStyle.GRADIENT && isIncoming -> BorderStroke(1.dp, scheme.outlineVariant)
+        style == BubbleStyle.ELEVATED_CARD -> BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.85f))
+        style == BubbleStyle.FLAT_ACCENT -> BorderStroke(0.8.dp, scheme.outlineVariant.copy(alpha = 0.6f))
+        else -> null
+    }
+
+    val shadowElevation = when (style) {
+        BubbleStyle.ELEVATED_CARD -> 4.dp
+        BubbleStyle.MODERN_ROUNDED, BubbleStyle.MESSENGER_TAIL -> 1.dp
+        else -> 0.dp
+    }
+
+    val gradientBrush = if (style == BubbleStyle.GRADIENT) {
+        if (isIncoming) {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                colors = listOf(scheme.surfaceContainer, scheme.surfaceContainerHigh)
+            )
+        } else {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                colors = listOf(scheme.primary, scheme.tertiary)
+            )
+        }
+    } else null
+
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = containerColor,
+        border = border,
+        shadowElevation = shadowElevation,
+        tonalElevation = 0.dp
+    ) {
+        val bgModifier = if (gradientBrush != null) {
+            Modifier.background(gradientBrush)
+        } else {
+            Modifier
+        }
+
+        if (style == BubbleStyle.ELEVATED_CARD || style == BubbleStyle.FLAT_ACCENT) {
+            val stripeColor = if (isIncoming) scheme.secondary else scheme.primary
+            val stripeWidth = if (style == BubbleStyle.FLAT_ACCENT) 4.dp else 3.5.dp
+            Row(
+                modifier = bgModifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            ) {
+                if (isIncoming) {
+                    Box(
+                        modifier = Modifier
+                            .width(stripeWidth)
+                            .fillMaxHeight()
+                            .background(stripeColor)
+                    )
+                }
+                Box(modifier = Modifier.weight(1f, fill = false)) {
+                    content(contentColor, linkColor)
+                }
+                if (!isIncoming) {
+                    Box(
+                        modifier = Modifier
+                            .width(stripeWidth)
+                            .fillMaxHeight()
+                            .background(stripeColor)
+                    )
+                }
+            }
+        } else {
+            Box(modifier = bgModifier) {
+                content(contentColor, linkColor)
+            }
+        }
+    }
 }
 
 @Composable

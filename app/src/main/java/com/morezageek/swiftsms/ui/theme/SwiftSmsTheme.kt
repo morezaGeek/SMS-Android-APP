@@ -68,173 +68,217 @@ private fun buildColorScheme(
         when (accent) {
             AccentColor.OCEAN, AccentColor.DYNAMIC -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFF7CC4FA),
-                    onPrimary = Color(0xFF003258),
-                    primaryContainer = Color(0xFF00497D),
-                    onPrimaryContainer = Color(0xFFD1E4FF),
-                    secondary = Color(0xFF9ECAED),
-                    secondaryContainer = Color(0xFF20384C),
-                    tertiary = Color(0xFF5DD8B6),
-                    background = Color(0xFF0E1318),
-                    surface = Color(0xFF0E1318),
-                    surfaceVariant = Color(0xFF1D2630),
-                    surfaceContainer = Color(0xFF161D24),
-                    surfaceContainerHigh = Color(0xFF1E2731)
+                    primary = Color(0xFF72BFFF),
+                    onPrimary = Color(0xFF002D52),
+                    primaryContainer = Color(0xFF0A4474),
+                    onPrimaryContainer = Color(0xFFD6EAFF),
+                    secondary = Color(0xFF9AC5E8),
+                    secondaryContainer = Color(0xFF1F364B),
+                    tertiary = Color(0xFF4CD9B8),
+                    background = Color(0xFF0B1016),
+                    surface = Color(0xFF0B1016),
+                    surfaceVariant = Color(0xFF1E2936),
+                    surfaceContainerLow = Color(0xFF111821),
+                    surfaceContainer = Color(0xFF16202C),
+                    surfaceContainerHigh = Color(0xFF223040),
+                    outlineVariant = Color(0xFF2E3F52)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFF0F6CBD),
+                    primary = Color(0xFF0B63B5),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFD6E9FF),
-                    onPrimaryContainer = Color(0xFF001D36),
-                    secondary = Color(0xFF47617A),
-                    secondaryContainer = Color(0xFFDDE8F3),
-                    tertiary = Color(0xFF0E7C66),
-                    background = Color(0xFFF6F8FB),
-                    surface = Color(0xFFF6F8FB),
-                    surfaceVariant = Color(0xFFE4EBF2),
+                    primaryContainer = Color(0xFFCCE4FF),
+                    onPrimaryContainer = Color(0xFF001C38),
+                    secondary = Color(0xFF425E79),
+                    secondaryContainer = Color(0xFFD5E5F4),
+                    tertiary = Color(0xFF0D8670),
+                    background = Color(0xFFE9EFF6),
+                    surface = Color(0xFFE9EFF6),
+                    surfaceVariant = Color(0xFFD7E2EE),
+                    surfaceContainerLow = Color(0xFFF6F9FC),
                     surfaceContainer = Color(0xFFFFFFFF),
-                    surfaceContainerHigh = Color(0xFFEDF2F7)
+                    surfaceContainerHigh = Color(0xFFDDE7F2),
+                    outlineVariant = Color(0xFFC1D0E0)
                 )
             }
 
             AccentColor.EMERALD -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFF5ADBB5),
-                    onPrimary = Color(0xFF00382A),
-                    primaryContainer = Color(0xFF00513E),
+                    primary = Color(0xFF4AD9AC),
+                    onPrimary = Color(0xFF003425),
+                    primaryContainer = Color(0xFF074E3B),
                     onPrimaryContainer = Color(0xFFBDF7E2),
-                    secondary = Color(0xFF9ED1C0),
-                    secondaryContainer = Color(0xFF1C3B32),
-                    background = Color(0xFF0D1412),
-                    surface = Color(0xFF0D1412),
-                    surfaceVariant = Color(0xFF1B2925),
-                    surfaceContainer = Color(0xFF141E1B)
+                    secondary = Color(0xFF98CFC0),
+                    secondaryContainer = Color(0xFF1A3931),
+                    tertiary = Color(0xFF53B8E8),
+                    background = Color(0xFF0A1210),
+                    surface = Color(0xFF0A1210),
+                    surfaceVariant = Color(0xFF1B2C27),
+                    surfaceContainerLow = Color(0xFF101B18),
+                    surfaceContainer = Color(0xFF152420),
+                    surfaceContainerHigh = Color(0xFF20342F),
+                    outlineVariant = Color(0xFF2B443E)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFF0D8A6A),
+                    primary = Color(0xFF0B8263),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFC5F4E4),
+                    primaryContainer = Color(0xFFBDF2DF),
                     onPrimaryContainer = Color(0xFF002117),
-                    secondary = Color(0xFF46645B),
-                    secondaryContainer = Color(0xFFD9ECE5),
-                    background = Color(0xFFF5FAF8),
-                    surface = Color(0xFFF5FAF8),
-                    surfaceVariant = Color(0xFFE0ECE7),
-                    surfaceContainer = Color(0xFFFFFFFF)
+                    secondary = Color(0xFF3F6258),
+                    secondaryContainer = Color(0xFFD1EAE1),
+                    tertiary = Color(0xFF1477A6),
+                    background = Color(0xFFE8F1EE),
+                    surface = Color(0xFFE8F1EE),
+                    surfaceVariant = Color(0xFFD3E4DE),
+                    surfaceContainerLow = Color(0xFFF5FAF8),
+                    surfaceContainer = Color(0xFFFFFFFF),
+                    surfaceContainerHigh = Color(0xFFD9EAE4),
+                    outlineVariant = Color(0xFFB7D2C8)
                 )
             }
 
             AccentColor.PURPLE -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFFC2B5FF),
-                    onPrimary = Color(0xFF2B1275),
+                    primary = Color(0xFFBEB0FF),
+                    onPrimary = Color(0xFF290F72),
                     primaryContainer = Color(0xFF43289E),
-                    onPrimaryContainer = Color(0xFFE5DEFF),
-                    secondary = Color(0xFFC5BDDC),
-                    secondaryContainer = Color(0xFF2D2742),
-                    background = Color(0xFF110F18),
-                    surface = Color(0xFF110F18),
-                    surfaceVariant = Color(0xFF231F30),
-                    surfaceContainer = Color(0xFF1A1724)
+                    onPrimaryContainer = Color(0xFFE8E1FF),
+                    secondary = Color(0xFFC2B9DC),
+                    secondaryContainer = Color(0xFF2E2744),
+                    tertiary = Color(0xFFFF88B8),
+                    background = Color(0xFF0F0D17),
+                    surface = Color(0xFF0F0D17),
+                    surfaceVariant = Color(0xFF241F35),
+                    surfaceContainerLow = Color(0xFF161321),
+                    surfaceContainer = Color(0xFF1D192B),
+                    surfaceContainerHigh = Color(0xFF2A243D),
+                    outlineVariant = Color(0xFF3A3252)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFF6B4EFF),
+                    primary = Color(0xFF6344F5),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFE7E0FF),
-                    onPrimaryContainer = Color(0xFF1E0B63),
-                    secondary = Color(0xFF5D5775),
-                    secondaryContainer = Color(0xFFE8E4F5),
-                    background = Color(0xFFF8F7FC),
-                    surface = Color(0xFFF8F7FC),
-                    surfaceVariant = Color(0xFFEAE7F3),
-                    surfaceContainer = Color(0xFFFFFFFF)
+                    primaryContainer = Color(0xFFE2D9FF),
+                    onPrimaryContainer = Color(0xFF1C0961),
+                    secondary = Color(0xFF5A5374),
+                    secondaryContainer = Color(0xFFE3DDF5),
+                    tertiary = Color(0xFFC73D82),
+                    background = Color(0xFFEDEAF6),
+                    surface = Color(0xFFEDEAF6),
+                    surfaceVariant = Color(0xFFDDD7EE),
+                    surfaceContainerLow = Color(0xFFF8F6FD),
+                    surfaceContainer = Color(0xFFFFFFFF),
+                    surfaceContainerHigh = Color(0xFFE2DCF2),
+                    outlineVariant = Color(0xFFC7BFE0)
                 )
             }
 
             AccentColor.CORAL -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFFFFB4A3),
-                    onPrimary = Color(0xFF5D190A),
+                    primary = Color(0xFFFFAB98),
+                    onPrimary = Color(0xFF591607),
                     primaryContainer = Color(0xFF812B18),
                     onPrimaryContainer = Color(0xFFFFDAD2),
-                    secondary = Color(0xFFE5BEB5),
-                    secondaryContainer = Color(0xFF3E2924),
-                    background = Color(0xFF171110),
-                    surface = Color(0xFF171110),
-                    surfaceVariant = Color(0xFF2B201E),
-                    surfaceContainer = Color(0xFF201816)
+                    secondary = Color(0xFFE3B9AF),
+                    secondaryContainer = Color(0xFF3F2823),
+                    tertiary = Color(0xFFFFB74D),
+                    background = Color(0xFF16100F),
+                    surface = Color(0xFF16100F),
+                    surfaceVariant = Color(0xFF2E211E),
+                    surfaceContainerLow = Color(0xFF1D1514),
+                    surfaceContainer = Color(0xFF251B19),
+                    surfaceContainerHigh = Color(0xFF352623),
+                    outlineVariant = Color(0xFF4B3732)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFFD95338),
+                    primary = Color(0xFFD44B2F),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFFFDBD2),
+                    primaryContainer = Color(0xFFFFD5CA),
                     onPrimaryContainer = Color(0xFF3E0A02),
-                    secondary = Color(0xFF775750),
-                    secondaryContainer = Color(0xFFF5E0DB),
-                    background = Color(0xFFFDF7F5),
-                    surface = Color(0xFFFDF7F5),
-                    surfaceVariant = Color(0xFFF2E5E1),
-                    surfaceContainer = Color(0xFFFFFFFF)
+                    secondary = Color(0xFF77554D),
+                    secondaryContainer = Color(0xFFF4DCD6),
+                    tertiary = Color(0xFFD9820B),
+                    background = Color(0xFFF4ECE9),
+                    surface = Color(0xFFF4ECE9),
+                    surfaceVariant = Color(0xFFEBDAD5),
+                    surfaceContainerLow = Color(0xFFFDF8F6),
+                    surfaceContainer = Color(0xFFFFFFFF),
+                    surfaceContainerHigh = Color(0xFFF0DFDA),
+                    outlineVariant = Color(0xFFDCC2BA)
                 )
             }
 
             AccentColor.AMBER -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFFFFCA66),
-                    onPrimary = Color(0xFF422C00),
+                    primary = Color(0xFFFFC559),
+                    onPrimary = Color(0xFF402900),
                     primaryContainer = Color(0xFF604100),
                     onPrimaryContainer = Color(0xFFFFDFAA),
-                    secondary = Color(0xFFDCC39A),
-                    secondaryContainer = Color(0xFF3A301F),
-                    background = Color(0xFF16130E),
-                    surface = Color(0xFF16130E),
-                    surfaceVariant = Color(0xFF292319),
-                    surfaceContainer = Color(0xFF1F1A12)
+                    secondary = Color(0xFFDCC297),
+                    secondaryContainer = Color(0xFF3C311E),
+                    tertiary = Color(0xFFFF8A5B),
+                    background = Color(0xFF15120C),
+                    surface = Color(0xFF15120C),
+                    surfaceVariant = Color(0xFF2C2519),
+                    surfaceContainerLow = Color(0xFF1C1810),
+                    surfaceContainer = Color(0xFF231E14),
+                    surfaceContainerHigh = Color(0xFF322B1E),
+                    outlineVariant = Color(0xFF473D2B)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFFB87000),
+                    primary = Color(0xFFB36A00),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFFFE1B3),
+                    primaryContainer = Color(0xFFFFDDA6),
                     onPrimaryContainer = Color(0xFF2B1800),
-                    secondary = Color(0xFF725B3A),
-                    secondaryContainer = Color(0xFFF4E6D0),
-                    background = Color(0xFFFDF9F3),
-                    surface = Color(0xFFFDF9F3),
-                    surfaceVariant = Color(0xFFF1E8DA),
-                    surfaceContainer = Color(0xFFFFFFFF)
+                    secondary = Color(0xFF705937),
+                    secondaryContainer = Color(0xFFF2E2C9),
+                    tertiary = Color(0xFFD45A28),
+                    background = Color(0xFFF3EEE5),
+                    surface = Color(0xFFF3EEE5),
+                    surfaceVariant = Color(0xFFE9DFCE),
+                    surfaceContainerLow = Color(0xFFFDF9F2),
+                    surfaceContainer = Color(0xFFFFFFFF),
+                    surfaceContainerHigh = Color(0xFFEDE4D4),
+                    outlineVariant = Color(0xFFD7C8B0)
                 )
             }
 
             AccentColor.ROSE -> if (darkTheme) {
                 darkColorScheme(
-                    primary = Color(0xFFFFB0C9),
-                    onPrimary = Color(0xFF5D1132),
+                    primary = Color(0xFFFFA8C4),
+                    onPrimary = Color(0xFF5A0F2F),
                     primaryContainer = Color(0xFF7E2248),
                     onPrimaryContainer = Color(0xFFFFD9E3),
-                    secondary = Color(0xFFE3BDC8),
-                    secondaryContainer = Color(0xFF3D252E),
-                    background = Color(0xFF171014),
-                    surface = Color(0xFF171014),
-                    surfaceVariant = Color(0xFF2B1F25),
-                    surfaceContainer = Color(0xFF20171C)
+                    secondary = Color(0xFFE3BAC7),
+                    secondaryContainer = Color(0xFF3E242E),
+                    tertiary = Color(0xFFB896FF),
+                    background = Color(0xFF160F13),
+                    surface = Color(0xFF160F13),
+                    surfaceVariant = Color(0xFF2E2027),
+                    surfaceContainerLow = Color(0xFF1D1419),
+                    surfaceContainer = Color(0xFF251A20),
+                    surfaceContainerHigh = Color(0xFF35252D),
+                    outlineVariant = Color(0xFF4B3440)
                 )
             } else {
                 lightColorScheme(
-                    primary = Color(0xFFC62F6B),
+                    primary = Color(0xFFC22965),
                     onPrimary = Color.White,
-                    primaryContainer = Color(0xFFFFD9E4),
+                    primaryContainer = Color(0xFFFFD3E0),
                     onPrimaryContainer = Color(0xFF3E001D),
-                    secondary = Color(0xFF745660),
-                    secondaryContainer = Color(0xFFF4DFE6),
-                    background = Color(0xFFFDF6F9),
-                    surface = Color(0xFFFDF6F9),
-                    surfaceVariant = Color(0xFFF2E3E9),
-                    surfaceContainer = Color(0xFFFFFFFF)
+                    secondary = Color(0xFF73535E),
+                    secondaryContainer = Color(0xFFF2DAE2),
+                    tertiary = Color(0xFF7D4AE8),
+                    background = Color(0xFFF4EBF0),
+                    surface = Color(0xFFF4EBF0),
+                    surfaceVariant = Color(0xFFEBD8E1),
+                    surfaceContainerLow = Color(0xFFFDF7FA),
+                    surfaceContainer = Color(0xFFFFFFFF),
+                    surfaceContainerHigh = Color(0xFFF0DDE6),
+                    outlineVariant = Color(0xFFDABEC9)
                 )
             }
         }
@@ -244,10 +288,11 @@ private fun buildColorScheme(
         base.copy(
             background = Color.Black,
             surface = Color.Black,
-            surfaceContainer = Color(0xFF0C0C0F),
-            surfaceContainerLow = Color(0xFF070709),
-            surfaceContainerHigh = Color(0xFF151519),
-            surfaceVariant = Color(0xFF18181D)
+            surfaceContainerLow = Color(0xFF0A0A0D),
+            surfaceContainer = Color(0xFF121318),
+            surfaceContainerHigh = Color(0xFF1C1E26),
+            surfaceVariant = Color(0xFF1F212B),
+            outlineVariant = Color(0xFF2E313D)
         )
     } else {
         base

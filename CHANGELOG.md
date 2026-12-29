@@ -2,6 +2,18 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.5] - 2026-12-29
+
+### Responsiveness, Menu & Vibration Fixes, 8 Bubble Styles, and Crisp Visual Contrast
+- **Fixed Three-Dot (`⋮`) Menu Position**: Anchored the conversation row `DropdownMenu` directly to the three-dot button on the right edge instead of the full-width row container so it opens right beside the `⋮` icon.
+- **Much Faster & Smoother UI + Animations Toggle**:
+  - Pre-compiled and cached `PhoneNumberMatcher` rules and offloaded conversation categorization onto `Dispatchers.Default` in a single pass with deduplicated optimistic updates (0ms main-thread blocking and zero mid-animation recomputation stutter).
+  - Annotated UI models `@Immutable`, cached formatted timestamps with `ThreadLocal` `SimpleDateFormat`, and tuned list/page animations to crisp `110ms–170ms` easing curves.
+  - Added an **Animations & Effects** toggle in **Settings → Theme, Font & Style** so you can turn all animations ON or OFF (`0ms` instant UI) anytime.
+- **Fixed Vibration Pattern Test on Xiaomi MIUI/HyperOS & Android 13–15**: Rewrote `previewVibration` to strip leading `0ms` delays, use explicit full-strength `255` amplitudes, remove the `cancel()` race condition before `vibrate()`, and use `VibrationAttributes.USAGE_ALARM` (API 33+) / `AudioAttributes.USAGE_ALARM` (API 26–32), plus added a new **Triple** vibration pattern.
+- **8 Distinct Chat Bubble Styles**: Expanded from 4 to 8 unmistakably different styles (**Modern**, **Bottom Tail**, **Classic Box**, **Outlined**, **Soft Pill**, **Gradient**, **Elevated Card**, and **Accent Bar**) rendered identically in both **Live Chat Preview** and **ChatScreen**.
+- **Stronger Visual Separation Across All Themes**: Upgraded Light, Dark, and AMOLED palettes with proper `surfaceContainerLow/High` and `outlineVariant` contrast (fixing neutral purple tint leak in Emerald/Coral/Amber/Rose), crisp card borders, row dividers, and a high-contrast two-panel Live Preview.
+
 ## [v1.0.4] - 2026-12-29
 
 ### Improvements & New Features

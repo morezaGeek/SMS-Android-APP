@@ -32,6 +32,28 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v105Notes = if (isPersian) {
+            """
+            ### بهبود سرعت، رفع باگ منو و ویبره، و ۸ استایل حباب جدید در نسخه ۱.۰.۵
+            - رفع باگ باز شدن منوی سه‌نقطه در سمت چپ صفحه: منو حالا دقیقاً کنار همان دکمه سه‌نقطه در سمت راست باز می‌شود
+            - بهینه‌سازی شدید سرعت و واکنش‌پذیری (Responsive): انتقال فیلتر اسپم/بلاک به ترد پس‌زمینه با کش و قوانین ازپیش‌کامپایل‌شده، حذف پردازش تکراری حین انیمیشن، و انیمیشن سریع و روان (۱۱۰–۱۷۰ میلی‌ثانیه)
+            - افزودن گزینه فعال/غیرفعال کردن «انیمیشن‌ها و افکت‌ها» در تنظیمات ظاهر (با خاموش کردن آن تمام جابه‌جایی‌ها و اسپم کردن در ۰ میلی‌ثانیه انجام می‌شود)
+            - رفع کامل مشکل پخش نشدن تست ویبره در شیائومی (MIUI / HyperOS) و اندروید ۱۳ تا ۱۵ با استفاده از VibrationAttributes.USAGE_ALARM، شدت کامل ویبره و حذف تداخل cancel، به‌همراه افزودن الگوی جدید «سه‌ضربه‌ای»
+            - افزودن ۸ استایل کاملاً متفاوت برای حباب پیام (مدرن گرد، دنباله‌دار پایین، کلاسیک مربعی، خطی مینیمال، کپسولی پاستلی، گرادیان رنگی، کارت برجسته، خط‌دار تخت)
+            - افزایش محسوس کنتراست و تفکیک بین پس‌زمینه، کارت‌های بخش‌های مختلف تنظیمات، لیست پیام‌ها و پیش‌نمایش زنده در همه تم‌ها (و رفع نشت رنگ بنفش در تم زمردی)
+            """.trimIndent()
+        } else {
+            """
+            ### Performance, Menu Anchor & Vibration Fixes, and 8 Bubble Styles in v1.0.5
+            - Fixed three-dot (⋮) menu opening on the far left: the popup menu now anchors directly beside the three-dot button on the right
+            - Major responsiveness upgrade: offloaded Spam/Block rule matching to background threads with cached canonical variants & pre-compiled rules, deduplicated optimistic emissions, annotated UI models `@Immutable`, and tuned crisp 110–170ms transitions
+            - Added **Animations & Effects** toggle in **Appearance Settings** so you can turn all list/page animations ON or OFF (0ms instant mode) anytime
+            - Fixed vibration pattern preview not buzzing on Xiaomi MIUI/HyperOS & Android 13–15 (uses explicit full-strength amplitudes without leading 0ms or cancel race, and `VibrationAttributes.USAGE_ALARM`), plus added a new **Triple** pattern
+            - Expanded **Chat Bubble Style** to **8 genuinely distinct styles**: Modern, Bottom Tail, Classic Box, Outlined, Soft Pill, Gradient, Elevated Card, and Accent Bar
+            - Significantly stronger visual contrast & crisp separation between background canvas, section cards, conversation rows, and the Live Chat Preview across all themes (and fixed neutral surface tinting in Emerald/Coral/Amber/Rose themes)
+            """.trimIndent()
+        }
+
         val v104Notes = if (isPersian) {
             """
             ### بهبودها و امکانات جدید نسخه ۱.۰.۴
@@ -137,6 +159,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.5",
+                title = if (isPersian) "نسخه ۱.۰.۵ — ۸ استایل حباب، کنتراست بالا، رفع ویبره و منوی سه‌نقطه، سرعت بیشتر" else "v1.0.5 — 8 Bubble Styles, High Contrast, Menu & Vibration Fixes, Faster UI",
+                body = v105Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.5",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.4",
                 title = if (isPersian) "نسخه ۱.۰.۴ — کش دائمی، گزارش تحویل (Delivery)، تست ویبره و انیمیشن اسپم" else "v1.0.4 — Persistent Cache, Delivery Reports, Vibration Test & Smooth Spam Animation",

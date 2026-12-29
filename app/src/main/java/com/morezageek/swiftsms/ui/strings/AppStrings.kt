@@ -91,6 +91,8 @@ class AppStrings(val isPersian: Boolean) {
     val bubbleStyleLabel = if (isPersian) "استایل حباب پیام" else "Chat Bubble Style"
     val listDensityLabel = if (isPersian) "تراکم لیست گفتگوها" else "Conversation Density"
     val showAvatarsLabel = if (isPersian) "نمایش آواتار مخاطب" else "Show Contact Avatars"
+    val animationsEnabledLabel = if (isPersian) "انیمیشن‌ها و افکت‌ها" else "Animations & Effects"
+    val animationsEnabledDesc = if (isPersian) "افکت محو شدن اسپم/بلاک و جابه‌جایی نرم بین صفحات (برای حداکثر سرعت خاموش کنید)" else "Smooth Spam/Block transitions and page effects (turn off for instant 0ms UI)"
     val languageLabel = if (isPersian) "زبان برنامه" else "App Language"
 
     // Notifications
@@ -101,7 +103,7 @@ class AppStrings(val isPersian: Boolean) {
     val selectRingtone = if (isPersian) "انتخاب آهنگ اعلان" else "Choose Notification Tone"
     val defaultRingtone = if (isPersian) "صدای پیش‌فرض سیستم" else "System Default Tone"
     val notifVibration = if (isPersian) "ویبره اعلان" else "Notification Vibration"
-    val vibrationPatternLabel = if (isPersian) "الگوی ویبره" else "Vibration Pattern"
+    val vibrationPatternLabel = if (isPersian) "الگوی ویبره (برای تست لمس کنید)" else "Vibration Pattern (tap to feel)"
     val notifButtonsTitle = if (isPersian) "دکمه‌های قابل نمایش در نوتیفیکیشن" else "Notification Action Buttons"
     val notifButtonsSubtitle = if (isPersian) "حداکثر ۳ دکمه را فعال کنید و ترتیب آن‌ها را تغییر دهید" else "Enable up to 3 buttons and reorder them"
     val notifySpamToggle = if (isPersian) "نمایش اعلان برای پیام‌های اسپم" else "Show notifications for Spam"
@@ -153,9 +155,13 @@ class AppStrings(val isPersian: Boolean) {
 
     fun bubbleStyleName(style: BubbleStyle): String = when (style) {
         BubbleStyle.MODERN_ROUNDED -> if (isPersian) "مدرن گرد" else "Modern"
-        BubbleStyle.CLASSIC -> if (isPersian) "کلاسیک" else "Classic"
-        BubbleStyle.MINIMAL_OUTLINED -> if (isPersian) "مینیمال خطی" else "Outlined"
-        BubbleStyle.PILL -> if (isPersian) "کپسولی نرم" else "Soft Pill"
+        BubbleStyle.MESSENGER_TAIL -> if (isPersian) "دنباله‌دار پایین" else "Bottom Tail"
+        BubbleStyle.CLASSIC -> if (isPersian) "کلاسیک مربعی" else "Classic Box"
+        BubbleStyle.MINIMAL_OUTLINED -> if (isPersian) "خطی مینیمال" else "Outlined"
+        BubbleStyle.PILL -> if (isPersian) "کپسولی پاستلی" else "Soft Pill"
+        BubbleStyle.GRADIENT -> if (isPersian) "گرادیان رنگی" else "Gradient"
+        BubbleStyle.ELEVATED_CARD -> if (isPersian) "کارت برجسته" else "Elevated Card"
+        BubbleStyle.FLAT_ACCENT -> if (isPersian) "خط‌دار تخت" else "Accent Bar"
     }
 
     fun densityName(density: ListDensity): String = when (density) {
@@ -175,6 +181,7 @@ class AppStrings(val isPersian: Boolean) {
         VibrationPattern.NORMAL -> if (isPersian) "معمولی" else "Normal"
         VibrationPattern.LONG -> if (isPersian) "بلند" else "Long"
         VibrationPattern.DOUBLE_PULSE -> if (isPersian) "دوضربه‌ای" else "Double"
+        VibrationPattern.TRIPLE_TAP -> if (isPersian) "سه‌ضربه‌ای" else "Triple"
     }
 
     fun notificationActionName(action: NotificationActionType): String = when (action) {

@@ -419,24 +419,8 @@ private fun MessageBubbleRow(
 
     val isIncoming = message.isIncoming
     val shape = bubbleShapeFor(bubbleStyle, isIncoming)
-
-    val containerColor = when {
-        bubbleStyle == BubbleStyle.MINIMAL_OUTLINED -> MaterialTheme.colorScheme.surface
-        isIncoming -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.primary
-    }
-    val contentColor = when {
-        bubbleStyle == BubbleStyle.MINIMAL_OUTLINED -> MaterialTheme.colorScheme.onSurface
-        isIncoming -> MaterialTheme.colorScheme.onSurface
-        else -> MaterialTheme.colorScheme.onPrimary
-    }
-    val border = when {
-        isFocusedHighlight -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
-        bubbleStyle == BubbleStyle.MINIMAL_OUTLINED -> BorderStroke(
-            width = 1.2.dp,
-            color = if (isIncoming) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-        )
-        else -> null
+    val formattedTime = remember(message.timestamp, strings.isPersian) {
+        TimeFormatter.formatMessageTime(message.timestamp, strings.isPersian)
     }
 
     Column(
@@ -444,19 +428,18 @@ private fun MessageBubbleRow(
         horizontalAlignment = if (isIncoming) Alignment.Start else Alignment.End
     ) {
         Box {
-            Surface(
+            com.morezageek.swiftsms.ui.components.ChatBubbleSurface(
+                style = bubbleStyle,
+                isIncoming = isIncoming,
+                isFocusedHighlight = isFocusedHighlight,
                 modifier = Modifier
                     .widthIn(max = 310.dp)
                     .clip(shape)
                     .combinedClickable(
                         onClick = {},
                         onLongClick = { menuExpanded = true }
-                    ),
-                shape = shape,
-                color = containerColor,
-                border = border,
-                tonalElevation = if (bubbleStyle == BubbleStyle.MINIMAL_OUTLINED) 0.dp else 1.dp
-            ) {
+                    )
+            ) { contentColor, linkColor ->
                 val isRtlBody = remember(message.body) { TextDirectionHelper.isRtlText(message.body) }
                 Column(
                     modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
@@ -467,11 +450,7 @@ private fun MessageBubbleRow(
                         query = searchQuery,
                         style = MaterialTheme.typography.bodyLarge,
                         color = contentColor,
-                        linkColor = if (!isIncoming && bubbleStyle != BubbleStyle.MINIMAL_OUTLINED) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
+                        linkColor = linkColor,
                         autoRtl = true,
                         clickableLinks = true
                     )
@@ -553,7 +532,7 @@ private fun MessageBubbleRow(
                 compactNumberOnly = compactSimBadge
             )
             Text(
-                text = TimeFormatter.formatMessageTime(message.timestamp, strings.isPersian),
+                text = formattedTime,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

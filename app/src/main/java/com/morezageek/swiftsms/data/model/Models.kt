@@ -1,5 +1,6 @@
 package com.morezageek.swiftsms.data.model
 
+import androidx.compose.runtime.Immutable
 import com.morezageek.swiftsms.data.local.FilterCategory
 
 enum class ConversationCategory {
@@ -8,6 +9,7 @@ enum class ConversationCategory {
     BLOCKED
 }
 
+@Immutable
 data class SimInfo(
     val subscriptionId: Int,
     val slotNumber: Int, // 1-based (SIM 1, SIM 2)
@@ -31,6 +33,7 @@ data class SimInfo(
     }
 }
 
+@Immutable
 data class SmsMessageItem(
     val id: Long,
     val threadId: Long,
@@ -46,6 +49,7 @@ data class SmsMessageItem(
     val simDisplayName: String?
 )
 
+@Immutable
 data class ConversationItem(
     val threadId: Long,
     val address: String,
@@ -62,11 +66,13 @@ data class ConversationItem(
     val matchedRulePattern: String? = null
 )
 
+@Immutable
 data class ContactSuggestion(
     val name: String,
     val phoneNumber: String
 )
 
+@Immutable
 data class SearchMessageResult(
     val messageId: Long,
     val threadId: Long,

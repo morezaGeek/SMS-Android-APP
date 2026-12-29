@@ -1,6 +1,7 @@
 package com.morezageek.swiftsms.data.preferences
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -42,9 +43,13 @@ enum class AppFont {
 
 enum class BubbleStyle {
     MODERN_ROUNDED,
+    MESSENGER_TAIL,
     CLASSIC,
     MINIMAL_OUTLINED,
-    PILL
+    PILL,
+    GRADIENT,
+    ELEVATED_CARD,
+    FLAT_ACCENT
 }
 
 enum class ListDensity {
@@ -66,9 +71,10 @@ enum class SimSendMode {
 
 enum class VibrationPattern(val timings: LongArray) {
     SHORT(longArrayOf(0, 120)),
-    NORMAL(longArrayOf(0, 260, 140, 260)),
-    LONG(longArrayOf(0, 500, 180, 500)),
-    DOUBLE_PULSE(longArrayOf(0, 140, 100, 140, 220, 260))
+    NORMAL(longArrayOf(0, 250, 140, 250)),
+    LONG(longArrayOf(0, 550, 180, 550)),
+    DOUBLE_PULSE(longArrayOf(0, 110, 90, 110, 240, 280)),
+    TRIPLE_TAP(longArrayOf(0, 80, 75, 80, 75, 80))
 }
 
 enum class NotificationActionType {
@@ -79,6 +85,7 @@ enum class NotificationActionType {
     DELETE
 }
 
+@Immutable
 data class UserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentColor: AccentColor = AccentColor.OCEAN,
@@ -87,6 +94,7 @@ data class UserSettings(
     val bubbleStyle: BubbleStyle = BubbleStyle.MODERN_ROUNDED,
     val listDensity: ListDensity = ListDensity.STANDARD,
     val showAvatars: Boolean = true,
+    val animationsEnabled: Boolean = true,
     val language: AppLanguage = AppLanguage.ENGLISH,
     val simSendMode: SimSendMode = SimSendMode.ASK_EVERY_TIME,
     val compactSimBadge: Boolean = true,
@@ -119,6 +127,7 @@ class PreferencesRepository(private val context: Context) {
         val BUBBLE_STYLE = stringPreferencesKey("bubble_style")
         val LIST_DENSITY = stringPreferencesKey("list_density")
         val SHOW_AVATARS = booleanPreferencesKey("show_avatars")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
         val LANGUAGE = stringPreferencesKey("language")
         val SIM_SEND_MODE = stringPreferencesKey("sim_send_mode")
         val COMPACT_SIM_BADGE = booleanPreferencesKey("compact_sim_badge")
@@ -163,6 +172,7 @@ class PreferencesRepository(private val context: Context) {
             listDensity = prefs[Keys.LIST_DENSITY]?.let { runCatching { ListDensity.valueOf(it) }.getOrNull() }
                 ?: ListDensity.STANDARD,
             showAvatars = prefs[Keys.SHOW_AVATARS] ?: true,
+            animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
             language = prefs[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: AppLanguage.ENGLISH,
             simSendMode = prefs[Keys.SIM_SEND_MODE]?.let { runCatching { SimSendMode.valueOf(it) }.getOrNull() }
@@ -212,6 +222,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setShowAvatars(show: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_AVATARS] = show }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
     }
 
     suspend fun setLanguage(language: AppLanguage) {

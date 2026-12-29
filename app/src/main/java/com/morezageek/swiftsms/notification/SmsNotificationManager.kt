@@ -307,9 +307,38 @@ class SmsNotificationManager(private val context: Context) {
             } ?: return
 
             if (!vibrator.hasVibrator()) return
-            vibrator.cancel()
-            val effect = android.os.VibrationEffect.createWaveform(pattern.timings, -1)
-            vibrator.vibrate(effect)
+
+            // Convert legacy NotificationChannel timings [0, on, off, on...] into explicit
+            // (duration, amplitude) arrays with NO leading 0ms step (prevents MIUI/HyperOS HAL drop).
+            val raw = pattern.timings
+            val startIndex = if (raw.size >= 2 && raw[0] == 0L) 1 else 0
+            val count = raw.size - startIndex
+            if (count <= 0) return
+
+            val effect = if (count == 1) {
+                android.os.VibrationEffect.createOneShot(raw[startIndex].coerceAtLeast(30L), 255)
+            } else {
+                val durations = LongArray(count) { i -> raw[startIndex + i].coerceAtLeast(20L) }
+                val amplitudes = IntArray(count) { i -> if (i % 2 == 0) 255 else 0 }
+                android.os.VibrationEffect.createWaveform(durations, amplitudes, -1)
+            }
+
+            // Do NOT call vibrator.cancel() right before vibrate() — on Xiaomi MIUI/HyperOS HAL
+            // an immediate cancel() can race and drop the incoming vibrate() call; vibrate() already replaces active vibration.
+            // Use USAGE_ALARM for explicit Settings preview so Silent/DND/haptics-off does not silence the test pulse.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vibrator.vibrate(effect, attrs)
+            } else {
+                val audioAttrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(effect, audioAttrs)
+            }
         }
     }
 

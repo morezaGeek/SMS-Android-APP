@@ -325,7 +325,11 @@ private fun SwiftSmsApp(
 
     LaunchedEffect(snackbarMessage) {
         val msg = snackbarMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(
+            message = msg,
+            duration = androidx.compose.material3.SnackbarDuration.Short
+        )
         viewModel.clearSnackbar()
     }
 
@@ -458,7 +462,43 @@ private fun SwiftSmsApp(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.INBOX
+                startDestination = Routes.INBOX,
+                enterTransition = {
+                    if (settings.animationsEnabled) {
+                        androidx.compose.animation.fadeIn(
+                            animationSpec = androidx.compose.animation.core.tween(130)
+                        )
+                    } else {
+                        androidx.compose.animation.EnterTransition.None
+                    }
+                },
+                exitTransition = {
+                    if (settings.animationsEnabled) {
+                        androidx.compose.animation.fadeOut(
+                            animationSpec = androidx.compose.animation.core.tween(110)
+                        )
+                    } else {
+                        androidx.compose.animation.ExitTransition.None
+                    }
+                },
+                popEnterTransition = {
+                    if (settings.animationsEnabled) {
+                        androidx.compose.animation.fadeIn(
+                            animationSpec = androidx.compose.animation.core.tween(130)
+                        )
+                    } else {
+                        androidx.compose.animation.EnterTransition.None
+                    }
+                },
+                popExitTransition = {
+                    if (settings.animationsEnabled) {
+                        androidx.compose.animation.fadeOut(
+                            animationSpec = androidx.compose.animation.core.tween(110)
+                        )
+                    } else {
+                        androidx.compose.animation.ExitTransition.None
+                    }
+                }
             ) {
                 composable(Routes.INBOX) {
                     ConversationListScreen(
@@ -676,6 +716,7 @@ private fun SwiftSmsApp(
                         onBubbleStyleChange = viewModel::setBubbleStyle,
                         onListDensityChange = viewModel::setListDensity,
                         onShowAvatarsChange = viewModel::setShowAvatars,
+                        onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
                         onLanguageChange = viewModel::setLanguage,
                         onBack = { navController.popBackStack() }
                     )

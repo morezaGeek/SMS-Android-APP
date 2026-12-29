@@ -223,7 +223,9 @@ private fun SettingsRowCard(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             modifier = Modifier
@@ -297,6 +299,7 @@ fun AppearanceSettingsScreen(
     onBubbleStyleChange: (BubbleStyle) -> Unit,
     onListDensityChange: (ListDensity) -> Unit,
     onShowAvatarsChange: (Boolean) -> Unit,
+    onAnimationsEnabledChange: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onBack: () -> Unit
 ) {
@@ -317,23 +320,25 @@ fun AppearanceSettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Pinned Live Preview (stays visible while scrolling Bubble Style, Density, Avatars, Font, Theme!)
+            // Pinned High-Contrast Live Preview (distinct inbox card + distinct chat stage)
             val previewDensityPad = when (settings.listDensity) {
                 ListDensity.COMPACT -> 4.dp
                 ListDensity.STANDARD -> 8.dp
                 ListDensity.COZY -> 12.dp
             }
             val previewAvatarSize = when (settings.listDensity) {
-                ListDensity.COMPACT -> 30.dp
-                ListDensity.STANDARD -> 36.dp
-                ListDensity.COZY -> 42.dp
+                ListDensity.COMPACT -> 28.dp
+                ListDensity.STANDARD -> 34.dp
+                ListDensity.COZY -> 40.dp
             }
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -341,17 +346,36 @@ fun AppearanceSettingsScreen(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = strings.livePreview,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.livePreview,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = strings.bubbleStyleName(settings.bubbleStyle),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
 
                     // Mini inbox list row preview (reflects Show Avatars, List Density, Font, Font Size)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -381,7 +405,8 @@ fun AppearanceSettingsScreen(
                                     Text(
                                         text = if (strings.isPersian) "۱۴:۳۳" else "14:33",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                                 Text(
@@ -394,240 +419,271 @@ fun AppearanceSettingsScreen(
                         }
                     }
 
-                    // Mini chat bubbles preview (reflects Bubble Style, Theme, Accent, Font, Font Size)
-                    val incomingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = true)
-                    val outgoingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = false)
-                    val outlined = settings.bubbleStyle == BubbleStyle.MINIMAL_OUTLINED
+                    // Distinct tinted Chat Stage showing ALL 8 Bubble Styles unmistakably
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.background,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
+                                com.morezageek.swiftsms.ui.components.ChatBubbleSurface(
+                                    style = settings.bubbleStyle,
+                                    isIncoming = true
+                                ) { contentColor, _ ->
+                                    Text(
+                                        text = if (strings.isPersian) "پیش‌نمایش استایل حباب و فونت" else "Bubble style & font preview",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = contentColor,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
+                                    Text(
+                                        text = if (strings.isPersian) "۱۴:۳۲" else "14:32",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
 
-                    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            shape = incomingShape,
-                            color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant) else null
-                        ) {
-                            Text(
-                                text = if (strings.isPersian) "پیش‌نمایش استایل حباب و فونت" else "Bubble style & font preview",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
-                            Text(
-                                text = if (strings.isPersian) "۱۴:۳۲" else "14:32",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            shape = outgoingShape,
-                            color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
-                            border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null
-                        ) {
-                            Text(
-                                text = if (strings.isPersian) "عالی و سریع ✨" else "Crisp & fast ✨",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
+                            Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                                com.morezageek.swiftsms.ui.components.ChatBubbleSurface(
+                                    style = settings.bubbleStyle,
+                                    isIncoming = false
+                                ) { contentColor, _ ->
+                                    Text(
+                                        text = if (strings.isPersian) "عالی و سریع ✨" else "Crisp & fast ✨",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = contentColor,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Theme mode
                 item {
-                SectionCard(title = strings.themeModeLabel) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { onThemeModeChange(mode) },
-                                label = { Text(strings.themeName(mode)) }
-                            )
+                    SectionCard(title = strings.themeModeLabel) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = settings.themeMode == mode,
+                                    onClick = { onThemeModeChange(mode) },
+                                    label = { Text(strings.themeName(mode)) }
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Accent color
-            item {
-                SectionCard(title = strings.accentColorLabel) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AccentColor.entries.forEach { accent ->
-                            val swatch = accentSwatchColor(accent)
-                            val selected = settings.accentColor == accent
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onAccentColorChange(accent) }
-                                    .padding(4.dp)
-                            ) {
-                                Box(
+                // Accent color
+                item {
+                    SectionCard(title = strings.accentColorLabel) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AccentColor.entries.forEach { accent ->
+                                val swatch = accentSwatchColor(accent)
+                                val selected = settings.accentColor == accent
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch)
-                                        .then(
-                                            if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                            else Modifier
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onAccentColorChange(accent) }
+                                        .padding(4.dp)
                                 ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .then(
+                                                if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                                else Modifier
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = strings.accentName(accent),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Font family
-            item {
-                SectionCard(title = strings.fontFamilyLabel) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppFont.entries.forEach { font ->
-                            val selected = settings.font == font
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { onFontChange(font) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = selected, onClick = { onFontChange(font) })
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = strings.fontName(font),
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontFamily = resolveFontFamily(font)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = strings.accentName(accent),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bubble Style (8 distinct styles!)
+                item {
+                    SectionCard(title = strings.bubbleStyleLabel) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            BubbleStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = settings.bubbleStyle == style,
+                                    onClick = { onBubbleStyleChange(style) },
+                                    label = { Text(strings.bubbleStyleName(style)) }
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // Font size scale
-            item {
-                SectionCard(title = "${strings.fontSizeLabel} (${(settings.fontScale * 100).roundToInt()}%)") {
-                    Slider(
-                        value = settings.fontScale,
-                        onValueChange = onFontScaleChange,
-                        valueRange = 0.85f..1.35f,
-                        steps = 9
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(if (strings.isPersian) "کوچک" else "Small", style = MaterialTheme.typography.labelSmall)
-                        Text(if (strings.isPersian) "استاندارد" else "Normal", style = MaterialTheme.typography.labelSmall)
-                        Text(if (strings.isPersian) "بزرگ" else "Large", style = MaterialTheme.typography.labelSmall)
+                // Font family
+                item {
+                    SectionCard(title = strings.fontFamilyLabel) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AppFont.entries.forEach { font ->
+                                val selected = settings.font == font
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onFontChange(font) }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(selected = selected, onClick = { onFontChange(font) })
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = strings.fontName(font),
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontFamily = resolveFontFamily(font)
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            }
 
-            // Bubble Style
-            item {
-                SectionCard(title = strings.bubbleStyleLabel) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        BubbleStyle.entries.forEach { style ->
+                // Font size scale
+                item {
+                    SectionCard(title = "${strings.fontSizeLabel} (${(settings.fontScale * 100).roundToInt()}%)") {
+                        Slider(
+                            value = settings.fontScale,
+                            onValueChange = onFontScaleChange,
+                            valueRange = 0.85f..1.35f,
+                            steps = 9
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(if (strings.isPersian) "کوچک" else "Small", style = MaterialTheme.typography.labelSmall)
+                            Text(if (strings.isPersian) "استاندارد" else "Normal", style = MaterialTheme.typography.labelSmall)
+                            Text(if (strings.isPersian) "بزرگ" else "Large", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+
+                // List density, Avatars, Animations toggle, Language
+                item {
+                    SectionCard(title = strings.listDensityLabel) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ListDensity.entries.forEach { density ->
+                                FilterChip(
+                                    selected = settings.listDensity == density,
+                                    onClick = { onListDensityChange(density) },
+                                    label = { Text(strings.densityName(density)) }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(strings.showAvatarsLabel, style = MaterialTheme.typography.bodyLarge)
+                            Switch(checked = settings.showAvatars, onCheckedChange = onShowAvatarsChange)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strings.animationsEnabledLabel, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = strings.animationsEnabledDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Switch(
+                                checked = settings.animationsEnabled,
+                                onCheckedChange = onAnimationsEnabledChange
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Spacer(Modifier.height(10.dp))
+                        Text(strings.languageLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = settings.bubbleStyle == style,
-                                onClick = { onBubbleStyleChange(style) },
-                                label = { Text(strings.bubbleStyleName(style)) }
+                                selected = settings.language == AppLanguage.PERSIAN,
+                                onClick = { onLanguageChange(AppLanguage.PERSIAN) },
+                                label = { Text("فارسی (RTL)") }
+                            )
+                            FilterChip(
+                                selected = settings.language == AppLanguage.ENGLISH,
+                                onClick = { onLanguageChange(AppLanguage.ENGLISH) },
+                                label = { Text("English (LTR)") }
                             )
                         }
                     }
                 }
-            }
-
-            // List density, Avatars, Language
-            item {
-                SectionCard(title = strings.listDensityLabel) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ListDensity.entries.forEach { density ->
-                            FilterChip(
-                                selected = settings.listDensity == density,
-                                onClick = { onListDensityChange(density) },
-                                label = { Text(strings.densityName(density)) }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(strings.showAvatarsLabel, style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked = settings.showAvatars, onCheckedChange = onShowAvatarsChange)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    Spacer(Modifier.height(10.dp))
-                    Text(strings.languageLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = settings.language == AppLanguage.PERSIAN,
-                            onClick = { onLanguageChange(AppLanguage.PERSIAN) },
-                            label = { Text("فارسی (RTL)") }
-                        )
-                        FilterChip(
-                            selected = settings.language == AppLanguage.ENGLISH,
-                            onClick = { onLanguageChange(AppLanguage.ENGLISH) },
-                            label = { Text("English (LTR)") }
-                        )
-                    }
-                }
-            }
             }
         }
     }
@@ -1189,7 +1245,9 @@ internal fun SectionCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
@@ -1198,6 +1256,8 @@ internal fun SectionCard(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
             Spacer(Modifier.height(10.dp))
             content()
         }

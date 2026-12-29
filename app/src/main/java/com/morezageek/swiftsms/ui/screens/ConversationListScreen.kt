@@ -1,7 +1,5 @@
 package com.morezageek.swiftsms.ui.screens
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -66,7 +64,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.morezageek.swiftsms.data.local.FilterCategory
 import com.morezageek.swiftsms.data.local.FilterMatchType
@@ -395,6 +392,15 @@ fun ConversationListScreen(
                         }
                     } else {
                         items(conversations, key = { "${it.threadId}_${it.address}" }) { conv ->
+                            val rowModifier = if (settings.animationsEnabled) {
+                                Modifier.animateItem(
+                                    fadeInSpec = tween(durationMillis = 110, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                    fadeOutSpec = tween(durationMillis = 110, easing = androidx.compose.animation.core.FastOutLinearInEasing),
+                                    placementSpec = tween(durationMillis = 170, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                )
+                            } else {
+                                Modifier
+                            }
                             ConversationRow(
                                 item = conv,
                                 settings = settings,
@@ -407,14 +413,7 @@ fun ConversationListScreen(
                                 onMoveToInbox = { onMoveToInbox(conv.address) },
                                 onMarkRead = { onMarkRead(conv.threadId, conv.address) },
                                 onDelete = { onDeleteThread(conv.threadId) },
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = tween(durationMillis = 180),
-                                    fadeOutSpec = tween(durationMillis = 220),
-                                    placementSpec = spring<IntOffset>(
-                                        stiffness = Spring.StiffnessMediumLow,
-                                        dampingRatio = Spring.DampingRatioNoBouncy
-                                    )
-                                )
+                                modifier = rowModifier
                             )
                         }
                     }
@@ -546,8 +545,11 @@ private fun ConversationRow(
         ListDensity.COZY -> 52.dp
     }
     val hasUnread = item.unreadCount > 0
+    val formattedDate = remember(item.timestamp, strings.isPersian) {
+        TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian)
+    }
 
-    Box(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -596,7 +598,7 @@ private fun ConversationRow(
 
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian),
+                        text = formattedDate,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (hasUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Normal
@@ -640,16 +642,79 @@ private fun ConversationRow(
                         }
                     }
 
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    // Anchor DropdownMenu directly to the three-dot button so it opens RIGHT NEXT to it!
+                    Box {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            if (item.unreadCount > 0) {
+                                DropdownMenuItem(
+                                    text = { Text(if (strings.isPersian) "علامت‌گذاری خوانده‌شده" else "Mark as read") },
+                                    leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onMarkRead()
+                                    }
+                                )
+                            }
+                            if (item.category != ConversationCategory.SPAM) {
+                                DropdownMenuItem(
+                                    text = { Text(strings.addToSpam) },
+                                    leadingIcon = { Icon(Icons.Rounded.Report, contentDescription = null) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onMarkSpam()
+                                    }
+                                )
+                            }
+                            if (item.category != ConversationCategory.BLOCKED) {
+                                DropdownMenuItem(
+                                    text = { Text(strings.blockSender) },
+                                    leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onBlock()
+                                    }
+                                )
+                            }
+                            if (item.category != ConversationCategory.INBOX) {
+                                DropdownMenuItem(
+                                    text = { Text(strings.removeFilter) },
+                                    leadingIcon = { Icon(Icons.Rounded.Inbox, contentDescription = null) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onMoveToInbox()
+                                    }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(strings.delete, color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDelete()
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -662,66 +727,11 @@ private fun ConversationRow(
                 }
             }
         }
-
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false }
-        ) {
-            if (item.unreadCount > 0) {
-                DropdownMenuItem(
-                    text = { Text(if (strings.isPersian) "علامت‌گذاری خوانده‌شده" else "Mark as read") },
-                    leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onMarkRead()
-                    }
-                )
-            }
-            if (item.category != ConversationCategory.SPAM) {
-                DropdownMenuItem(
-                    text = { Text(strings.addToSpam) },
-                    leadingIcon = { Icon(Icons.Rounded.Report, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onMarkSpam()
-                    }
-                )
-            }
-            if (item.category != ConversationCategory.BLOCKED) {
-                DropdownMenuItem(
-                    text = { Text(strings.blockSender) },
-                    leadingIcon = { Icon(Icons.Rounded.Block, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onBlock()
-                    }
-                )
-            }
-            if (item.category != ConversationCategory.INBOX) {
-                DropdownMenuItem(
-                    text = { Text(strings.removeFilter) },
-                    leadingIcon = { Icon(Icons.Rounded.Inbox, contentDescription = null) },
-                    onClick = {
-                        menuExpanded = false
-                        onMoveToInbox()
-                    }
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(strings.delete, color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                },
-                onClick = {
-                    menuExpanded = false
-                    onDelete()
-                }
-            )
-        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = if (settings.showAvatars) 72.dp else 16.dp, end = 14.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            thickness = 0.8.dp
+        )
     }
 }
 

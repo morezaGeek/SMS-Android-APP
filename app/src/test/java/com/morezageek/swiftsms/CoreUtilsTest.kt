@@ -94,4 +94,36 @@ class CoreUtilsTest {
             SmsStatusReceiver.mapDeliveryStatus(null, null, Activity.RESULT_CANCELED)
         )
     }
+
+    @Test
+    fun matchesCompiledFilterRulesFastAndAccurately() {
+        val rules = listOf(
+            com.morezageek.swiftsms.data.local.FilterRuleEntity(
+                id = 1,
+                pattern = "982000",
+                matchType = com.morezageek.swiftsms.data.local.FilterMatchType.PREFIX,
+                category = com.morezageek.swiftsms.data.local.FilterCategory.SPAM
+            ),
+            com.morezageek.swiftsms.data.local.FilterRuleEntity(
+                id = 2,
+                pattern = "+9820005393",
+                matchType = com.morezageek.swiftsms.data.local.FilterMatchType.EXACT,
+                category = com.morezageek.swiftsms.data.local.FilterCategory.BLOCKED
+            )
+        )
+        val compiled = com.morezageek.swiftsms.util.PhoneNumberMatcher.compileRules(rules)
+        // BLOCKED takes precedence over SPAM
+        assertEquals(
+            com.morezageek.swiftsms.data.local.FilterCategory.BLOCKED,
+            com.morezageek.swiftsms.util.PhoneNumberMatcher.findMatchingCompiledRule("+9820005393", compiled)?.category
+        )
+        // Other 982000 prefix matches SPAM
+        assertEquals(
+            com.morezageek.swiftsms.data.local.FilterCategory.SPAM,
+            com.morezageek.swiftsms.util.PhoneNumberMatcher.findMatchingCompiledRule("+9820009999", compiled)?.category
+        )
+        assertNull(
+            com.morezageek.swiftsms.util.PhoneNumberMatcher.findMatchingCompiledRule("Snapp", compiled)
+        )
+    }
 }

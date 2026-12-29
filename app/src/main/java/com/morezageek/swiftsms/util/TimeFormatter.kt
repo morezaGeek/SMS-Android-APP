@@ -7,6 +7,14 @@ import java.util.Locale
 
 object TimeFormatter {
 
+    private val timeFormat = ThreadLocal.withInitial { SimpleDateFormat("HH:mm", Locale.US) }
+    private val monthDayFormat = ThreadLocal.withInitial { SimpleDateFormat("MMM d", Locale.US) }
+    private val fullDateFormat = ThreadLocal.withInitial { SimpleDateFormat("yyyy/MM/dd", Locale.US) }
+    private val persianMonths = arrayOf(
+        "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+        "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+    )
+
     private fun toPersianDigits(input: String): String {
         val sb = StringBuilder(input.length)
         for (c in input) {
@@ -20,8 +28,7 @@ object TimeFormatter {
     }
 
     fun formatMessageTime(timestamp: Long, isPersian: Boolean): String {
-        val fmt = SimpleDateFormat("HH:mm", Locale.US)
-        val raw = fmt.format(Date(timestamp))
+        val raw = timeFormat.get()!!.format(Date(timestamp))
         return if (isPersian) toPersianDigits(raw) else raw
     }
 
@@ -36,14 +43,15 @@ object TimeFormatter {
             return formatMessageTime(timestamp, isPersian)
         }
 
-        val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
-        val isYesterday = yesterday.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
-            yesterday.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
+        now.add(Calendar.DAY_OF_YEAR, -1)
+        val isYesterday = now.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
+            now.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR)
 
         if (isYesterday) {
             return if (isPersian) "دیروز" else "Yesterday"
         }
 
+        now.add(Calendar.DAY_OF_YEAR, 1)
         val sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR)
         return if (isPersian) {
             val jalali = gregorianToJalali(
@@ -51,11 +59,7 @@ object TimeFormatter {
                 target.get(Calendar.MONTH) + 1,
                 target.get(Calendar.DAY_OF_MONTH)
             )
-            val monthNames = arrayOf(
-                "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
-                "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
-            )
-            val monthName = monthNames[(jalali.month - 1).coerceIn(0, 11)]
+            val monthName = persianMonths[(jalali.month - 1).coerceIn(0, 11)]
             val text = if (sameYear) {
                 "${jalali.day} $monthName"
             } else {
@@ -63,8 +67,8 @@ object TimeFormatter {
             }
             toPersianDigits(text)
         } else {
-            val pattern = if (sameYear) "MMM d" else "yyyy/MM/dd"
-            SimpleDateFormat(pattern, Locale.US).format(Date(timestamp))
+            val fmt = if (sameYear) monthDayFormat.get()!! else fullDateFormat.get()!!
+            fmt.format(Date(timestamp))
         }
     }
 
