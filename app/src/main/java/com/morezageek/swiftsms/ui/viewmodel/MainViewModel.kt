@@ -32,21 +32,26 @@ import com.morezageek.swiftsms.updater.UpdateStatus
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 @Immutable
 data class CategorizedConversations(
@@ -68,7 +73,7 @@ data class ActiveChatState(
     }
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as SwiftSmsApplication
@@ -225,20 +230,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val conversationsLoadGen = AtomicLong(0L)
+
     init {
         refreshSystemState()
 
-        // Reload raw SMS ONLY when Android's Telephony.Sms content provider changes (never on rule edits!)
+        // 1. Instant 0ms in-process sync whenever SwiftSMS receives, sends, reads, or deletes an SMS
         viewModelScope.launch {
-            smsRepo.observeSmsChanges()
-                .debounce(200L)
-                .collect {
-                    loadRawConversationsInternal()
-                    val currentThread = _activeThreadId.value
-                    val currentAddr = _activeThreadAddress.value
-                    if (currentThread > 0L || currentAddr.isNotBlank()) {
-                        reloadActiveThreadMessages(currentThread, currentAddr)
-                    }
+            smsRepo.localSmsChanges.collectLatest {
+                syncConversationsAndActiveChat()
+            }
+        }
+
+        // 2. Permission-aware system ContentObserver on Telephony.Sms + Telephony.MmsSms (auto re-registers when permission is granted!)
+        viewModelScope.launch {
+            _hasSmsPermission
+                .flatMapLatest { granted ->
+                    if (granted) smsRepo.observeSmsChanges().debounce(150L) else emptyFlow()
+                }
+                .collectLatest {
+                    syncConversationsAndActiveChat()
                 }
         }
 
@@ -280,6 +291,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun syncConversationsAndActiveChat() {
+        loadRawConversationsInternal()
+        val currentThread = _activeThreadId.value
+        val currentAddr = _activeThreadAddress.value
+        if (currentThread > 0L || currentAddr.isNotBlank()) {
+            reloadActiveThreadMessages(currentThread, currentAddr)
+        }
+    }
+
     fun refreshSystemState() {
         _isDefaultSmsApp.value = smsRepo.isDefaultSmsApp()
         _hasSmsPermission.value = smsRepo.hasReadSmsPermission()
@@ -293,7 +313,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _rawConversations.value = cached
                 }
             }
-            loadRawConversationsInternal()
+            syncConversationsAndActiveChat()
         }
     }
 
@@ -303,13 +323,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isLoadingConversations.value = false
             return
         }
+        val myGen = conversationsLoadGen.incrementAndGet()
         if (_rawConversations.value.isEmpty()) {
             _isLoadingConversations.value = true
         }
         val fresh = smsRepo.loadConversations(emptyList())
-        _rawConversations.value = fresh
-        _isLoadingConversations.value = false
-        smsRepo.saveCachedConversations(fresh)
+        // Guard against an older slower query overwriting a newer snapshot
+        if (myGen == conversationsLoadGen.get()) {
+            _rawConversations.value = fresh
+            _isLoadingConversations.value = false
+            smsRepo.saveCachedConversations(fresh)
+        }
     }
 
     fun updateSearchQuery(query: String) {
@@ -364,6 +388,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 smsRepo.markThreadAsRead(resolvedThreadId, address)
                 notificationManager.cancelForThread(resolvedThreadId, address)
             }
+            // Ensure Inbox stays 100% synced with the messages just loaded/read (e.g. when opened via notification)
+            loadRawConversationsInternal()
         }
     }
 
@@ -393,6 +419,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeThreadId.value = -1L
         _activeThreadAddress.value = ""
         _activeChatState.value = ActiveChatState()
+        viewModelScope.launch {
+            loadRawConversationsInternal()
+        }
     }
 
     fun searchContacts(query: String) {

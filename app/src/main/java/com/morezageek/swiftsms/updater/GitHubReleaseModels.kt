@@ -32,6 +32,26 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v107Notes = if (isPersian) {
+            """
+            ### رفع کامل باگ همگام‌سازی زنده پیامک‌ها در نسخه ۱.۰.۷
+            - رفع کامل باگ نمایش داده نشدن پیامک جدید در لیست اصلی برنامه هنگام دریافت هم‌زمان با نوتیفیکیشن (و پس از بازگشت از صفحه چت)
+            - اضافه شدن باس همگام‌سازی فوری درون‌برنامه‌ای (`localSmsChanges` بدون تاخیر) تا هر پیامک ورودی، ارسالی، خوانده‌شده یا حذف‌شده در ۰ میلی‌ثانیه هم‌زمان با نوتیفیکیشن در صندوق ورودی و صفحه چت باز نمایش داده شود
+            - ثبت مجدد خودکار `ContentObserver` روی هر دو URI (`Telephony.Sms` و `Telephony.MmsSms`) پس از دریافت مجوز SMS و محافظت در برابر بازنویسی لیست با کوئری قدیمی
+            - اصلاح زمان ثبت پیامک‌های ورودی (`DATE` = زمان دریافت گوشی و `DATE_SENT` = زمان مرکز پیامک اپراتور) تا پیامک جدید حتی در صورت اختلاف ساعت اپراتور همیشه در ردیف اول لیست قرار گیرد
+            - حفظ خودکار اسکرول در بالای لیست هنگام ورود پیامک جدید تا پیام تازه وارد شده هیچ‌گاه بالای کادر صفحه پنهان نشود
+            """.trimIndent()
+        } else {
+            """
+            ### Real-Time Incoming SMS Sync Fix in v1.0.7
+            - Fixed incoming SMS not appearing live in the Inbox list when already inside the app (and remaining missing after opening from notification and pressing Back)
+            - Added an instant in-process reactive sync bus (`localSmsChanges`) with 0ms delay so incoming, outgoing, read, and deleted SMS update Inbox and active Chat simultaneously with the notification (no longer dependent on MIUI/HyperOS `ContentObserver` quirks)
+            - Fixed permission-aware `ContentObserver` auto-registration across both `Telephony.Sms` and `Telephony.MmsSms` URIs, plus a monotonic load generation guard so older queries can never overwrite newer snapshots
+            - Fixed incoming SMS timestamp handling (`DATE` = device receipt time, `DATE_SENT` = carrier SMSC PDU timestamp) so new messages never get buried down the list due to carrier clock/timezone skew
+            - Auto-scrolls Inbox to index 0 when a brand-new SMS arrives while at the top of the list so Compose `LazyColumn` key-anchoring never hides the new message above the viewport
+            """.trimIndent()
+        }
+
         val v106Notes = if (isPersian) {
             """
             ### آیکون جدید AMOLED، خوانایی بیشتر صفحه اصلی و رفع باگ حباب در نسخه ۱.۰.۶
@@ -175,6 +195,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.7",
+                title = if (isPersian) "نسخه ۱.۰.۷ — رفع باگ همگام‌سازی زنده پیامک جدید با لیست اصلی و نوتیفیکیشن" else "v1.0.7 — Instant Live Incoming SMS Sync Between Notification, Chat & Inbox",
+                body = v107Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.7",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.6",
                 title = if (isPersian) "نسخه ۱.۰.۶ — آیکون AMOLED جدید، خوانایی بیشتر صفحه اصلی و رفع باگ حباب" else "v1.0.6 — New AMOLED App Icon, Readable Inbox Cards & Bubble Bug Fix",

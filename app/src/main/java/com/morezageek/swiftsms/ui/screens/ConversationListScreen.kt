@@ -134,6 +134,20 @@ fun ConversationListScreen(
         }
     }
 
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val topConversationMarker = conversations.firstOrNull()?.let { Triple(it.threadId, it.address, it.timestamp) }
+    var previousTopTimestamp by remember { mutableStateOf(0L) }
+
+    androidx.compose.runtime.LaunchedEffect(topConversationMarker) {
+        val newestTs = topConversationMarker?.third ?: 0L
+        if (newestTs > previousTopTimestamp) {
+            if (previousTopTimestamp > 0L && listState.firstVisibleItemIndex <= 1) {
+                listState.scrollToItem(0)
+            }
+            previousTopTimestamp = newestTs
+        }
+    }
+
     Scaffold(
         topBar = {
             Column {
@@ -253,6 +267,7 @@ fun ConversationListScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 6.dp, bottom = 88.dp)
             ) {

@@ -26,8 +26,12 @@ import com.morezageek.swiftsms.data.model.toConversationCategory
 import com.morezageek.swiftsms.data.sim.SimManager
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -38,6 +42,27 @@ class SmsRepository(
     private val simManager: SimManager
 ) {
     private val contactNameCache = ConcurrentHashMap<String, String>()
+
+    // Instant in-process event bus so incoming/outgoing/read/deleted SMS syncs in 0ms
+    // even if MIUI/HyperOS delays or drops ContentObserver callbacks.
+    private val _localSmsChanges = MutableSharedFlow<Long>(
+        replay = 0,
+        extraBufferCapacity = 32,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val localSmsChanges: SharedFlow<Long> = _localSmsChanges.asSharedFlow()
+
+    fun notifyLocalSmsChanged() {
+        _localSmsChanges.tryEmit(System.currentTimeMillis())
+    }
+
+    private fun notifyProviderChanged() {
+        runCatching {
+            context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
+            context.contentResolver.notifyChange(Telephony.MmsSms.CONTENT_URI, null)
+        }
+        notifyLocalSmsChanged()
+    }
 
     fun hasReadSmsPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
@@ -58,7 +83,7 @@ class SmsRepository(
     }
 
     /**
-     * Emits whenever Android's SMS content provider changes.
+     * Emits whenever Android's SMS / MMS-SMS content provider changes.
      */
     fun observeSmsChanges(): Flow<Long> = callbackFlow {
         trySend(System.currentTimeMillis())
@@ -70,6 +95,11 @@ class SmsRepository(
         try {
             context.contentResolver.registerContentObserver(
                 Telephony.Sms.CONTENT_URI,
+                true,
+                observer
+            )
+            context.contentResolver.registerContentObserver(
+                Telephony.MmsSms.CONTENT_URI,
                 true,
                 observer
             )
@@ -442,17 +472,18 @@ class SmsRepository(
         subscriptionId: Int,
         simSlot: Int?,
         simDisplayName: String?,
-        markAsRead: Boolean = false
+        markAsRead: Boolean = false,
+        dateSent: Long = timestamp
     ): Pair<Long, Long> = withContext(Dispatchers.IO) {
         var insertedId = -1L
-        val threadId = getOrCreateThreadId(address)
+        var threadId = getOrCreateThreadId(address)
 
         if (isDefaultSmsApp()) {
             val values = ContentValues().apply {
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
                 put(Telephony.Sms.DATE, timestamp)
-                put(Telephony.Sms.DATE_SENT, timestamp)
+                put(Telephony.Sms.DATE_SENT, dateSent)
                 put(Telephony.Sms.READ, if (markAsRead) 1 else 0)
                 put(Telephony.Sms.SEEN, if (markAsRead) 1 else 0)
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
@@ -464,6 +495,22 @@ class SmsRepository(
                 context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
             }.getOrNull()
             insertedId = uri?.lastPathSegment?.toLongOrNull() ?: -1L
+            if (uri != null) {
+                runCatching {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(Telephony.Sms.THREAD_ID),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val providerThreadId = cursor.getLong(0)
+                            if (providerThreadId > 0L) threadId = providerThreadId
+                        }
+                    }
+                }
+            }
         }
 
         if (simSlot != null) {
@@ -480,6 +527,8 @@ class SmsRepository(
                 )
             }
         }
+
+        notifyProviderChanged()
         insertedId to threadId
     }
 
@@ -526,6 +575,7 @@ class SmsRepository(
                 )
             }
         }
+        notifyProviderChanged()
         insertedId
     }
 
@@ -546,9 +596,7 @@ class SmsRepository(
                     )
                 }.getOrDefault(0)
                 if (updated > 0) {
-                    runCatching {
-                        context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
-                    }
+                    notifyProviderChanged()
                 }
             }
         }
@@ -595,33 +643,35 @@ class SmsRepository(
             }
 
             if (updated > 0) {
-                runCatching {
-                    context.contentResolver.notifyChange(Telephony.Sms.CONTENT_URI, null)
-                }
+                notifyProviderChanged()
             }
             updated > 0
         }
 
     suspend fun deleteMessage(smsId: Long): Boolean = withContext(Dispatchers.IO) {
         if (smsId <= 0L || !isDefaultSmsApp()) return@withContext false
-        runCatching {
+        val deleted = runCatching {
             context.contentResolver.delete(
                 Uri.withAppendedPath(Telephony.Sms.CONTENT_URI, smsId.toString()),
                 null,
                 null
             ) > 0
         }.getOrDefault(false)
+        if (deleted) notifyProviderChanged()
+        deleted
     }
 
     suspend fun deleteThread(threadId: Long): Boolean = withContext(Dispatchers.IO) {
         if (threadId <= 0L || !isDefaultSmsApp()) return@withContext false
-        runCatching {
+        val deleted = runCatching {
             context.contentResolver.delete(
                 Telephony.Sms.CONTENT_URI,
                 "${Telephony.Sms.THREAD_ID} = ?",
                 arrayOf(threadId.toString())
             ) > 0
         }.getOrDefault(false)
+        if (deleted) notifyProviderChanged()
+        deleted
     }
 
     suspend fun searchAllMessages(

@@ -41,14 +41,15 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                val receivedAt = System.currentTimeMillis()
                 // Reassemble multi-part incoming SMS messages grouped by sender
                 val grouped = LinkedHashMap<String, StringBuilder>()
-                val timestamps = HashMap<String, Long>()
+                val sentTimestamps = HashMap<String, Long>()
                 for (pdu in messages) {
                     val sender = pdu.displayOriginatingAddress ?: pdu.originatingAddress ?: continue
                     val bodyPart = pdu.displayMessageBody ?: pdu.messageBody ?: ""
                     grouped.getOrPut(sender) { StringBuilder() }.append(bodyPart)
-                    timestamps.putIfAbsent(sender, pdu.timestampMillis.takeIf { it > 0L } ?: System.currentTimeMillis())
+                    sentTimestamps.putIfAbsent(sender, pdu.timestampMillis.takeIf { it > 0L } ?: receivedAt)
                 }
 
                 val rules = app.database.filterRuleDao().getAll()
@@ -56,17 +57,18 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
                 for ((sender, bodyBuilder) in grouped) {
                     val fullBody = bodyBuilder.toString()
-                    val timestamp = timestamps[sender] ?: System.currentTimeMillis()
+                    val dateSent = sentTimestamps[sender] ?: receivedAt
                     val category = PhoneNumberMatcher.classifyAddress(sender, rules)
 
                     val (smsId, threadId) = app.smsRepository.insertIncomingSms(
                         address = sender,
                         body = fullBody,
-                        timestamp = timestamp,
+                        timestamp = receivedAt,
                         subscriptionId = subId,
                         simSlot = simInfo?.slotNumber,
                         simDisplayName = simInfo?.carrierName?.ifBlank { simInfo.displayName },
-                        markAsRead = (category == ConversationCategory.BLOCKED)
+                        markAsRead = (category == ConversationCategory.BLOCKED),
+                        dateSent = dateSent
                     )
 
                     val shouldNotify = when (category) {
@@ -89,6 +91,12 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                             settings = settings
                         )
                     }
+                }
+
+                // If another app is default SMS handler, give it ~600ms to commit the SMS row then refresh UI
+                if (!isDefault) {
+                    kotlinx.coroutines.delay(600L)
+                    app.smsRepository.notifyLocalSmsChanged()
                 }
             } finally {
                 pendingResult.finish()

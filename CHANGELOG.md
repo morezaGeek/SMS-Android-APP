@@ -2,6 +2,14 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.7] - 2026-12-29
+
+### Real-Time Incoming SMS Sync Fix
+- **Instant In-Process SMS Sync Bus (`localSmsChanges`)**: Incoming, outgoing, read, and deleted SMS mutations now notify the UI immediately in `0ms` without relying solely on Android/MIUI `ContentObserver` callbacks — so incoming SMS appear in the Inbox list and open Chat simultaneously with the notification.
+- **Permission-Aware Dual `ContentObserver` + Generation Guard**: Automatically registers observers on both `Telephony.Sms` and `Telephony.MmsSms` URIs as soon as `READ_SMS` permission is granted (fixing the silent first-launch `SecurityException` bug) and guards loads with a monotonic generation counter so stale queries never overwrite newer data.
+- **Accurate Receipt Timestamps (`DATE` vs. `DATE_SENT`)**: Stores device receipt time (`System.currentTimeMillis()`) in `Telephony.Sms.DATE` and carrier PDU timestamp in `DATE_SENT` so new SMS always appear at the #1 top spot even if a carrier's SMSC clock/timezone is skewed.
+- **Inbox Sync on Chat Open/Back + Auto-Scroll to Top**: Keeps the Inbox synced when opening a chat from a notification or pressing Back, and keeps `LazyColumn` at index `0` when a brand-new SMS arrives while at the top of the list.
+
 ## [v1.0.6] - 2026-12-29
 
 ### New Dark AMOLED App Icon, Readable Inbox Cards & Chat Bubble Fix
