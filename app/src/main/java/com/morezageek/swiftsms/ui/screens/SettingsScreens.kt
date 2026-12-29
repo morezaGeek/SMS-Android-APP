@@ -91,6 +91,7 @@ import com.morezageek.swiftsms.data.preferences.ThemeMode
 import com.morezageek.swiftsms.data.preferences.UserSettings
 import com.morezageek.swiftsms.data.preferences.VibrationPattern
 import com.morezageek.swiftsms.ui.components.AddFilterRuleDialog
+import com.morezageek.swiftsms.ui.components.AvatarCircle
 import com.morezageek.swiftsms.ui.components.SimBadgeChip
 import com.morezageek.swiftsms.ui.components.bubbleShapeFor
 import com.morezageek.swiftsms.ui.strings.AppStrings
@@ -311,93 +312,147 @@ fun AppearanceSettingsScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
         ) {
-            // Live chat preview card
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            // Pinned Live Preview (stays visible while scrolling Bubble Style, Density, Avatars, Font, Theme!)
+            val previewDensityPad = when (settings.listDensity) {
+                ListDensity.COMPACT -> 4.dp
+                ListDensity.STANDARD -> 8.dp
+                ListDensity.COZY -> 12.dp
+            }
+            val previewAvatarSize = when (settings.listDensity) {
+                ListDensity.COMPACT -> 30.dp
+                ListDensity.STANDARD -> 36.dp
+                ListDensity.COZY -> 42.dp
+            }
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = strings.livePreview,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        val incomingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = true)
-                        val outgoingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = false)
-                        val outlined = settings.bubbleStyle == BubbleStyle.MINIMAL_OUTLINED
+                    Text(
+                        text = strings.livePreview,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                        Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
-                            Surface(
-                                shape = incomingShape,
-                                color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant) else null
-                            ) {
-                                Text(
-                                    text = if (strings.isPersian) "سلام! پیامک با فونت و استایل انتخابی شما این‌طور نمایش داده می‌شود." else "Hi! Here is how your messages look with this theme & font.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    // Mini inbox list row preview (reflects Show Avatars, List Density, Font, Font Size)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = previewDensityPad),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (settings.showAvatars) {
+                                AvatarCircle(
+                                    displayName = if (strings.isPersian) "علی" else "Alex",
+                                    address = "+989121234567",
+                                    size = previewAvatarSize
                                 )
+                                Spacer(Modifier.width(10.dp))
                             }
-                            Spacer(Modifier.height(3.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (strings.isPersian) "علی محمدی" else "Alex",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (strings.isPersian) "۱۴:۳۳" else "14:33",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 Text(
-                                    text = if (strings.isPersian) "۱۴:۳۲" else "14:32",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = if (strings.isPersian) "پیش‌نمایش تراکم لیست و نمایش آواتار" else "List density & avatar preview",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = if (settings.listDensity == ListDensity.COZY) 2 else 1
                                 )
                             }
                         }
+                    }
 
-                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
-                            Surface(
-                                shape = outgoingShape,
-                                color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
-                                border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null
-                            ) {
-                                Text(
-                                    text = if (strings.isPersian) "عالیه! خیلی سریع و تمیزه ✨" else "Looks crisp and fast!",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SimBadgeChip(2, "MCI", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
-                                Text(
-                                    text = if (strings.isPersian) "۱۴:۳۳" else "14:33",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    // Mini chat bubbles preview (reflects Bubble Style, Theme, Accent, Font, Font Size)
+                    val incomingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = true)
+                    val outgoingShape = bubbleShapeFor(settings.bubbleStyle, isIncoming = false)
+                    val outlined = settings.bubbleStyle == BubbleStyle.MINIMAL_OUTLINED
+
+                    Column(horizontalAlignment = Alignment.Start, modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = incomingShape,
+                            color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant) else null
+                        ) {
+                            Text(
+                                text = if (strings.isPersian) "پیش‌نمایش استایل حباب و فونت" else "Bubble style & font preview",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SimBadgeChip(1, "Irancell", strings.isPersian, showCarrier = true, compactNumberOnly = settings.compactSimBadge)
+                            Text(
+                                text = if (strings.isPersian) "۱۴:۳۲" else "14:32",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = outgoingShape,
+                            color = if (outlined) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
+                            border = if (outlined) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null
+                        ) {
+                            Text(
+                                text = if (strings.isPersian) "عالی و سریع ✨" else "Crisp & fast ✨",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (outlined) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }
             }
 
-            // Theme mode
-            item {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Theme mode
+                item {
                 SectionCard(title = strings.themeModeLabel) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -572,6 +627,7 @@ fun AppearanceSettingsScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

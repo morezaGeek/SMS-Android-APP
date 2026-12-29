@@ -14,6 +14,7 @@ import com.morezageek.swiftsms.data.model.ConversationItem
 import com.morezageek.swiftsms.data.model.SearchMessageResult
 import com.morezageek.swiftsms.data.model.SimInfo
 import com.morezageek.swiftsms.data.model.SmsMessageItem
+import com.morezageek.swiftsms.data.model.toConversationCategory
 import com.morezageek.swiftsms.data.preferences.AccentColor
 import com.morezageek.swiftsms.data.preferences.AppFont
 import com.morezageek.swiftsms.data.preferences.AppLanguage
@@ -30,6 +31,7 @@ import com.morezageek.swiftsms.updater.SemVerComparator
 import com.morezageek.swiftsms.updater.UpdateStatus
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,8 +40,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class ActiveChatState(
+    val threadId: Long = -1L,
+    val address: String = "",
+    val messages: List<SmsMessageItem> = emptyList(),
+    val isLoading: Boolean = false
+) {
+    fun matches(targetThreadId: Long, targetAddress: String): Boolean {
+        if (targetThreadId > 0L && threadId == targetThreadId) return true
+        return targetAddress.isNotBlank() && address == targetAddress
+    }
+}
 
 @OptIn(FlowPreview::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,23 +74,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val filterRules: StateFlow<List<FilterRuleEntity>> = ruleDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _allConversations = MutableStateFlow<List<ConversationItem>>(emptyList())
-    val allConversations: StateFlow<List<ConversationItem>> = _allConversations.asStateFlow()
+    // Optimistic rule overlay applied synchronously in-memory so Spam/Block moves in <1 frame (0ms delay)
+    private val _optimisticAddedRules = MutableStateFlow<List<FilterRuleEntity>>(emptyList())
+    private val _optimisticRemovedRuleIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _optimisticClearedSenders = MutableStateFlow<Set<String>>(emptySet())
 
-    val inboxConversations: StateFlow<List<ConversationItem>> = _allConversations
-        .combine(MutableStateFlow(Unit)) { list, _ ->
-            list.filter { it.category == ConversationCategory.INBOX }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // Raw conversations loaded from Android Telephony.Sms ONLY when SMS DB changes (never re-queried on rule change!)
+    private val _rawConversations = MutableStateFlow<List<ConversationItem>>(emptyList())
 
-    val spamConversations: StateFlow<List<ConversationItem>> = _allConversations
-        .combine(MutableStateFlow(Unit)) { list, _ ->
-            list.filter { it.category == ConversationCategory.SPAM }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val effectiveRules: StateFlow<List<FilterRuleEntity>> = combine(
+        filterRules,
+        _optimisticAddedRules,
+        _optimisticRemovedRuleIds,
+        _optimisticClearedSenders
+    ) { dbRules, added, removedIds, clearedSenders ->
+        val filtered = dbRules.filter { rule ->
+            rule.id !in removedIds && clearedSenders.none { addr -> PhoneNumberMatcher.matchesRule(addr, rule) }
+        }
+        added + filtered
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val blockedConversations: StateFlow<List<ConversationItem>> = _allConversations
-        .combine(MutableStateFlow(Unit)) { list, _ ->
-            list.filter { it.category == ConversationCategory.BLOCKED }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // Pure in-memory instant categorization (0ms lag on Mark as Spam / Block / Move to Inbox!)
+    val allConversations: StateFlow<List<ConversationItem>> = combine(
+        _rawConversations,
+        effectiveRules
+    ) { rawList, rules ->
+        rawList.map { conv ->
+            val matchedRule = PhoneNumberMatcher.findMatchingRule(conv.address, rules)
+            val category = matchedRule?.category?.toConversationCategory() ?: ConversationCategory.INBOX
+            if (conv.category == category &&
+                conv.matchedRuleId == matchedRule?.id &&
+                conv.matchedRulePattern == matchedRule?.pattern
+            ) {
+                conv
+            } else {
+                conv.copy(
+                    category = category,
+                    matchedRuleId = matchedRule?.id,
+                    matchedRulePattern = matchedRule?.pattern
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val inboxConversations: StateFlow<List<ConversationItem>> = allConversations
+        .map { list -> list.filter { it.category == ConversationCategory.INBOX } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val spamConversations: StateFlow<List<ConversationItem>> = allConversations
+        .map { list -> list.filter { it.category == ConversationCategory.SPAM } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val blockedConversations: StateFlow<List<ConversationItem>> = allConversations
+        .map { list -> list.filter { it.category == ConversationCategory.BLOCKED } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _activeSims = MutableStateFlow<List<SimInfo>>(emptyList())
     val activeSims: StateFlow<List<SimInfo>> = _activeSims.asStateFlow()
@@ -99,11 +151,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSearchingMessages = MutableStateFlow(false)
     val isSearchingMessages: StateFlow<Boolean> = _isSearchingMessages.asStateFlow()
 
-    // Active conversation messages
+    // Thread-scoped active chat state + small in-memory cache (eliminates previous-chat flash!)
     private val _activeThreadId = MutableStateFlow(-1L)
     private val _activeThreadAddress = MutableStateFlow("")
-    private val _activeMessages = MutableStateFlow<List<SmsMessageItem>>(emptyList())
-    val activeMessages: StateFlow<List<SmsMessageItem>> = _activeMessages.asStateFlow()
+    private val _activeChatState = MutableStateFlow(ActiveChatState())
+    val activeChatState: StateFlow<ActiveChatState> = _activeChatState.asStateFlow()
+
+    private val threadMessagesCache = object : LinkedHashMap<Long, List<SmsMessageItem>>(24, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, List<SmsMessageItem>>?): Boolean =
+            size > 20
+    }
+    private var loadThreadJob: Job? = null
 
     // Contact autocomplete for New Message
     private val _contactSuggestions = MutableStateFlow<List<ContactSuggestion>>(emptyList())
@@ -127,18 +185,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshSystemState()
 
-        // Reactively reload conversations & active thread whenever SMS DB or Filter Rules change
+        // Reload raw SMS ONLY when Android's Telephony.Sms content provider changes (never on rule edits!)
         viewModelScope.launch {
-            combine(
-                smsRepo.observeSmsChanges().debounce(200L),
-                ruleDao.observeAll()
-            ) { _, rules -> rules }
-                .collect { rules ->
-                    loadConversationsInternal(rules)
+            smsRepo.observeSmsChanges()
+                .debounce(200L)
+                .collect {
+                    loadRawConversationsInternal()
                     val currentThread = _activeThreadId.value
                     val currentAddr = _activeThreadAddress.value
                     if (currentThread > 0L || currentAddr.isNotBlank()) {
-                        _activeMessages.value = smsRepo.loadMessagesForThread(currentThread, currentAddr)
+                        reloadActiveThreadMessages(currentThread, currentAddr)
                     }
                 }
         }
@@ -147,7 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             combine(
                 _searchQuery.debounce(180L).distinctUntilChanged(),
-                ruleDao.observeAll()
+                effectiveRules
             ) { q, rules -> q to rules }
                 .collect { (q, rules) ->
                     if (q.isBlank()) {
@@ -187,17 +243,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeSims.value = simManager.getActiveSims()
         smsRepo.clearContactCache()
         viewModelScope.launch {
-            loadConversationsInternal(filterRules.value)
+            loadRawConversationsInternal()
         }
     }
 
-    private suspend fun loadConversationsInternal(rules: List<FilterRuleEntity>) {
+    private suspend fun loadRawConversationsInternal() {
         if (!smsRepo.hasReadSmsPermission()) {
-            _allConversations.value = emptyList()
+            _rawConversations.value = emptyList()
             return
         }
         _isLoadingConversations.value = true
-        _allConversations.value = smsRepo.loadConversations(rules)
+        _rawConversations.value = smsRepo.loadConversations(emptyList())
         _isLoadingConversations.value = false
     }
 
@@ -206,31 +262,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openThread(threadId: Long, address: String) {
+        val isDifferentThread = _activeThreadId.value != threadId || _activeThreadAddress.value != address
         _activeThreadId.value = threadId
         _activeThreadAddress.value = address
-        _allConversations.value = _allConversations.value.map { conv ->
+
+        // Immediately swap UI state to cached messages for THIS thread or empty loading state (never flash old thread!)
+        val cached = if (threadId > 0L) synchronized(threadMessagesCache) { threadMessagesCache[threadId] } else null
+        if (isDifferentThread || !_activeChatState.value.matches(threadId, address)) {
+            _activeChatState.value = ActiveChatState(
+                threadId = threadId,
+                address = address,
+                messages = cached.orEmpty(),
+                isLoading = cached == null
+            )
+        }
+
+        // Optimistically clear unread badge in raw conversation list
+        _rawConversations.value = _rawConversations.value.map { conv ->
             if (conv.threadId == threadId || (address.isNotBlank() && conv.address == address)) {
                 conv.copy(unreadCount = 0)
             } else {
                 conv
             }
         }
-        viewModelScope.launch {
+
+        loadThreadJob?.cancel()
+        loadThreadJob = viewModelScope.launch {
             val resolvedThreadId = if (threadId > 0L) threadId else smsRepo.getOrCreateThreadId(address)
+            if (_activeThreadId.value != threadId && _activeThreadAddress.value != address) return@launch
             _activeThreadId.value = resolvedThreadId
+
+            val loaded = smsRepo.loadMessagesForThread(resolvedThreadId, address)
+            if (_activeThreadId.value == resolvedThreadId || _activeThreadAddress.value == address) {
+                if (resolvedThreadId > 0L) {
+                    synchronized(threadMessagesCache) { threadMessagesCache[resolvedThreadId] = loaded }
+                }
+                _activeChatState.value = ActiveChatState(
+                    threadId = resolvedThreadId,
+                    address = address,
+                    messages = loaded,
+                    isLoading = false
+                )
+            }
+
             if (resolvedThreadId > 0L || address.isNotBlank()) {
                 smsRepo.markThreadAsRead(resolvedThreadId, address)
                 notificationManager.cancelForThread(resolvedThreadId, address)
             }
-            _activeMessages.value = smsRepo.loadMessagesForThread(resolvedThreadId, address)
-            loadConversationsInternal(filterRules.value)
         }
     }
 
-    fun closeThread() {
+    private suspend fun reloadActiveThreadMessages(threadId: Long, address: String) {
+        val loaded = smsRepo.loadMessagesForThread(threadId, address)
+        if (_activeThreadId.value == threadId || _activeThreadAddress.value == address) {
+            if (threadId > 0L) {
+                synchronized(threadMessagesCache) { threadMessagesCache[threadId] = loaded }
+            }
+            _activeChatState.value = ActiveChatState(
+                threadId = threadId,
+                address = address,
+                messages = loaded,
+                isLoading = false
+            )
+        }
+    }
+
+    fun closeThread(threadId: Long? = null, address: String? = null) {
+        if (threadId != null &&
+            _activeThreadId.value != threadId &&
+            (address.isNullOrBlank() || _activeThreadAddress.value != address)
+        ) {
+            return
+        }
+        loadThreadJob?.cancel()
         _activeThreadId.value = -1L
         _activeThreadAddress.value = ""
-        _activeMessages.value = emptyList()
+        _activeChatState.value = ActiveChatState()
     }
 
     fun searchContacts(query: String) {
@@ -250,8 +357,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val threadId = smsRepo.getOrCreateThreadId(address)
                 _activeThreadId.value = threadId
                 _activeThreadAddress.value = address
-                _activeMessages.value = smsRepo.loadMessagesForThread(threadId, address)
-                loadConversationsInternal(filterRules.value)
+                reloadActiveThreadMessages(threadId, address)
+                loadRawConversationsInternal()
                 onSent(threadId)
             } else {
                 val isPersian = settings.value.isPersian
@@ -281,6 +388,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val cleaned = PhoneNumberMatcher.toLatinDigits(pattern).trim()
         if (cleaned.isBlank()) return
+
+        // Synchronous in-memory optimistic rule update -> 0ms instant move with zero lag!
+        val optimisticRule = FilterRuleEntity(
+            id = -System.nanoTime(),
+            pattern = cleaned,
+            matchType = matchType,
+            category = category,
+            note = note.trim()
+        )
+        _optimisticClearedSenders.value = _optimisticClearedSenders.value - cleaned
+        _optimisticAddedRules.value = listOf(optimisticRule) + _optimisticAddedRules.value
+
+        val isPersian = settings.value.isPersian
+        _snackbarMessage.value = if (isPersian) {
+            if (category == FilterCategory.SPAM) "به لیست اسپم منتقل شد" else "مسدود شد"
+        } else {
+            if (category == FilterCategory.SPAM) "Moved to Spam" else "Sender blocked"
+        }
+
         viewModelScope.launch {
             ruleDao.insert(
                 FilterRuleEntity(
@@ -290,12 +416,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     note = note.trim()
                 )
             )
-            val isPersian = settings.value.isPersian
-            _snackbarMessage.value = if (isPersian) {
-                if (category == FilterCategory.SPAM) "به لیست اسپم اضافه شد" else "در لیست مسدود ثبت شد"
-            } else {
-                if (category == FilterCategory.SPAM) "Added to Spam rules" else "Added to Blocked rules"
-            }
+            // Remove temporary optimistic copy once persisted into Room
+            _optimisticAddedRules.value = _optimisticAddedRules.value.filterNot { it.id == optimisticRule.id }
         }
     }
 
@@ -318,24 +440,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeFilterRule(ruleId: Long) {
+        _optimisticRemovedRuleIds.value = _optimisticRemovedRuleIds.value + ruleId
         viewModelScope.launch {
             ruleDao.deleteById(ruleId)
+            _optimisticRemovedRuleIds.value = _optimisticRemovedRuleIds.value - ruleId
         }
     }
 
     fun moveSenderBackToInbox(address: String) {
+        _optimisticClearedSenders.value = _optimisticClearedSenders.value + address
+        _optimisticAddedRules.value = _optimisticAddedRules.value.filterNot {
+            PhoneNumberMatcher.matchesRule(address, it)
+        }
+        val isPersian = settings.value.isPersian
+        _snackbarMessage.value = if (isPersian) "به صندوق ورودی بازگردانده شد" else "Moved back to Inbox"
+
         viewModelScope.launch {
             val rules = ruleDao.getAll()
             rules.filter { PhoneNumberMatcher.matchesRule(address, it) }
                 .forEach { ruleDao.delete(it) }
-            val isPersian = settings.value.isPersian
-            _snackbarMessage.value = if (isPersian) "به صندوق ورودی بازگردانده شد" else "Moved back to Inbox"
+            _optimisticClearedSenders.value = _optimisticClearedSenders.value - address
         }
     }
 
     fun markThreadAsRead(threadId: Long, address: String = "") {
-        // Optimistically clear unread badge immediately for crisp UI response
-        _allConversations.value = _allConversations.value.map { conv ->
+        _rawConversations.value = _rawConversations.value.map { conv ->
             if (conv.threadId == threadId || (address.isNotBlank() && conv.address == address)) {
                 conv.copy(unreadCount = 0)
             } else {
@@ -352,11 +481,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     "Set SwiftSMS as Default SMS app to mark as read"
                 }
             }
-            loadConversationsInternal(filterRules.value)
+            loadRawConversationsInternal()
         }
     }
 
     fun deleteThread(threadId: Long) {
+        synchronized(threadMessagesCache) { threadMessagesCache.remove(threadId) }
         viewModelScope.launch {
             val ok = smsRepo.deleteThread(threadId)
             if (!ok && !smsRepo.isDefaultSmsApp()) {
@@ -366,7 +496,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     "Set SwiftSMS as Default SMS app to delete conversations"
                 }
             } else {
-                loadConversationsInternal(filterRules.value)
+                loadRawConversationsInternal()
             }
         }
     }
@@ -384,9 +514,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val threadId = _activeThreadId.value
                 val addr = _activeThreadAddress.value
                 if (threadId > 0L || addr.isNotBlank()) {
-                    _activeMessages.value = smsRepo.loadMessagesForThread(threadId, addr)
+                    reloadActiveThreadMessages(threadId, addr)
                 }
-                loadConversationsInternal(filterRules.value)
+                loadRawConversationsInternal()
             }
         }
     }
@@ -536,7 +666,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (remoteResult.isSuccess) {
                 val remote = remoteResult.getOrDefault(emptyList())
                 if (remote.isNotEmpty()) {
-                    // Merge remote releases with any local fallback versions not yet on GitHub
                     val remoteTags = remote.map { SemVerComparator.parse(it.tagName) }.toSet()
                     val merged = (remote + localFallback.filter {
                         SemVerComparator.parse(it.tagName) !in remoteTags

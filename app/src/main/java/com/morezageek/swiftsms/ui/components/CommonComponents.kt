@@ -1,5 +1,7 @@
 package com.morezageek.swiftsms.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,13 +41,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -56,6 +62,7 @@ import com.morezageek.swiftsms.data.local.FilterMatchType
 import com.morezageek.swiftsms.data.model.SimInfo
 import com.morezageek.swiftsms.data.preferences.BubbleStyle
 import com.morezageek.swiftsms.ui.strings.AppStrings
+import com.morezageek.swiftsms.util.LinkExtractor
 import com.morezageek.swiftsms.util.PhoneNumberMatcher
 import com.morezageek.swiftsms.util.TextDirectionHelper
 import kotlin.math.absoluteValue
@@ -172,35 +179,69 @@ fun HighlightedText(
     color: Color,
     highlightColor: Color = MaterialTheme.colorScheme.primaryContainer,
     highlightTextColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    linkColor: Color = MaterialTheme.colorScheme.primary,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     autoRtl: Boolean = false,
+    clickableLinks: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val annotated: AnnotatedString = remember(text, query, highlightColor, highlightTextColor) {
+    val context = LocalContext.current
+    val annotated: AnnotatedString = remember(text, query, highlightColor, highlightTextColor, linkColor, clickableLinks) {
         val trimmed = query.trim()
-        if (trimmed.isBlank()) {
+        val links = if (clickableLinks) LinkExtractor.extractLinks(text) else emptyList()
+        if (trimmed.isBlank() && links.isEmpty()) {
             AnnotatedString(text)
         } else {
-            val lowerText = PhoneNumberMatcher.toLatinDigits(text).lowercase()
-            val lowerQuery = PhoneNumberMatcher.toLatinDigits(trimmed).lowercase()
             buildAnnotatedString {
                 append(text)
-                var startIndex = 0
-                while (startIndex < lowerText.length) {
-                    val found = lowerText.indexOf(lowerQuery, startIndex)
-                    if (found < 0) break
-                    val end = (found + lowerQuery.length).coerceAtMost(text.length)
-                    addStyle(
+                if (links.isNotEmpty()) {
+                    val linkStyles = TextLinkStyles(
                         style = SpanStyle(
-                            background = highlightColor,
-                            color = highlightTextColor,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        start = found,
-                        end = end
+                            color = linkColor,
+                            textDecoration = TextDecoration.Underline,
+                            fontWeight = FontWeight.Medium
+                        )
                     )
-                    startIndex = end.coerceAtLeast(found + 1)
+                    for (link in links) {
+                        addLink(
+                            url = LinkAnnotation.Url(
+                                url = link.url,
+                                styles = linkStyles,
+                                linkInteractionListener = {
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link.url)).apply {
+                                            addCategory(Intent.CATEGORY_BROWSABLE)
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                }
+                            ),
+                            start = link.start,
+                            end = link.end
+                        )
+                    }
+                }
+                if (trimmed.isNotBlank()) {
+                    val lowerText = PhoneNumberMatcher.toLatinDigits(text).lowercase()
+                    val lowerQuery = PhoneNumberMatcher.toLatinDigits(trimmed).lowercase()
+                    var startIndex = 0
+                    while (startIndex < lowerText.length) {
+                        val found = lowerText.indexOf(lowerQuery, startIndex)
+                        if (found < 0) break
+                        val end = (found + lowerQuery.length).coerceAtMost(text.length)
+                        addStyle(
+                            style = SpanStyle(
+                                background = highlightColor,
+                                color = highlightTextColor,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            start = found,
+                            end = end
+                        )
+                        startIndex = end.coerceAtLeast(found + 1)
+                    }
                 }
             }
         }

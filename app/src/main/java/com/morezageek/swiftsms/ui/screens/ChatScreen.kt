@@ -466,7 +466,13 @@ private fun MessageBubbleRow(
                         query = searchQuery,
                         style = MaterialTheme.typography.bodyLarge,
                         color = contentColor,
-                        autoRtl = true
+                        linkColor = if (!isIncoming && bubbleStyle != BubbleStyle.MINIMAL_OUTLINED) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        autoRtl = true,
+                        clickableLinks = true
                     )
 
                     if (otp != null) {

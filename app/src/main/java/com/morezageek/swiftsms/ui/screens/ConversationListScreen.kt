@@ -569,23 +569,12 @@ private fun ConversationRow(
                     }
 
                     Spacer(Modifier.width(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        SimBadgeChip(
-                            simSlot = item.lastSimSlot,
-                            simDisplayName = item.lastSimDisplayName,
-                            isPersian = strings.isPersian,
-                            compactNumberOnly = settings.compactSimBadge
-                        )
-                        Text(
-                            text = TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hasUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
+                    Text(
+                        text = TimeFormatter.formatConversationDate(item.timestamp, strings.isPersian),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (hasUnread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Normal
+                    )
                 }
 
                 Spacer(Modifier.height(3.dp))

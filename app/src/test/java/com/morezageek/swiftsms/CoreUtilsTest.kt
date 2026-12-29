@@ -1,6 +1,7 @@
 package com.morezageek.swiftsms
 
 import com.morezageek.swiftsms.updater.SemVerComparator
+import com.morezageek.swiftsms.util.LinkExtractor
 import com.morezageek.swiftsms.util.OtpExtractor
 import com.morezageek.swiftsms.util.TextDirectionHelper
 import com.morezageek.swiftsms.util.TimeFormatter
@@ -49,5 +50,19 @@ class CoreUtilsTest {
         assertTrue(TextDirectionHelper.isRtlText("IR-MCI: مشترک گرامی اعتبار شما فعال شد https://mci.ir/etebar"))
         assertFalse(TextDirectionHelper.isRtlText("Your verification code is 123456"))
         assertFalse(TextDirectionHelper.isRtlText("https://example.com 12345"))
+    }
+
+    @Test
+    fun extractsLinksFromPersianAndEnglishSms() {
+        val mci = LinkExtractor.extractLinks("مشاهده فروشگاه‌ها:\nhttps://mci.ir/etebar.")
+        assertEquals(1, mci.size)
+        assertEquals("https://mci.ir/etebar", mci[0].url)
+
+        val bare = LinkExtractor.extractLinks("برای خرید کلیک کنید: www.digikala.com/test و همچنین snapp.ir/a!")
+        assertEquals(2, bare.size)
+        assertEquals("https://www.digikala.com/test", bare[0].url)
+        assertEquals("https://snapp.ir/a", bare[1].url)
+
+        assertTrue(LinkExtractor.extractLinks("نسخه 1.0.3 منتشر شد").isEmpty())
     }
 }

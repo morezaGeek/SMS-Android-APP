@@ -315,7 +315,7 @@ private fun SwiftSmsApp(
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchMessageResults by viewModel.searchMessageResults.collectAsStateWithLifecycle()
     val isSearchingMessages by viewModel.isSearchingMessages.collectAsStateWithLifecycle()
-    val activeMessages by viewModel.activeMessages.collectAsStateWithLifecycle()
+    val activeChatState by viewModel.activeChatState.collectAsStateWithLifecycle()
     val contactSuggestions by viewModel.contactSuggestions.collectAsStateWithLifecycle()
     val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
     val changelogReleases by viewModel.changelogReleases.collectAsStateWithLifecycle()
@@ -593,17 +593,29 @@ private fun SwiftSmsApp(
                         viewModel.openThread(threadId, address)
                     }
 
+                    androidx.compose.runtime.DisposableEffect(threadId, address) {
+                        onDispose {
+                            viewModel.closeThread(threadId, address)
+                        }
+                    }
+
+                    val scopedMessages = if (activeChatState.matches(threadId, address)) {
+                        activeChatState.messages
+                    } else {
+                        emptyList()
+                    }
+
                     ChatScreen(
                         threadId = threadId,
                         address = address,
                         displayName = displayName,
-                        messages = activeMessages,
+                        messages = scopedMessages,
                         activeSims = activeSims,
                         settings = settings,
                         strings = strings,
                         highlightMessageId = highlightId,
                         onBack = {
-                            viewModel.closeThread()
+                            viewModel.closeThread(threadId, address)
                             navController.popBackStack()
                         },
                         onSendSms = { body, sim -> viewModel.sendSms(address, body, sim) },

@@ -2,6 +2,15 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.3] - 2026-12-29
+
+### Bug Fixes & UI Polish
+- **Fixed Stale Chat Flash**: Opening a conversation now scopes message state strictly to the target thread and uses a fast in-memory cache so the previously viewed conversation never flashes on screen.
+- **Instant Spam & Block (0ms Delay)**: Rule filtering now runs purely in-memory with optimistic updates instead of re-querying all SMS from storage, eliminating the lag/glitch when moving messages to Spam or Blocked.
+- **Cleaner Conversation List**: SIM card badge is now shown strictly inside chat messages (removed from the outer conversation list rows).
+- **Pinned Live Appearance Preview**: The live preview card (showing both a mini conversation row and chat bubbles) is now pinned at the top of **Appearance Settings** so changing **Bubble Style**, **List Density**, **Show Avatars**, **Font**, or **Theme** updates live right in front of you while scrolling.
+- **Clickable SMS Links in Default Browser**: URLs and domains inside SMS messages (e.g. `https://mci.ir/etebar`, `www.example.com`) are now clickable and open directly in your system's default browser (no internal browser/WebView).
+
 ## [v1.0.2] - 2026-12-29
 
 ### In-App Updater Reliability & Persistent Release Signing

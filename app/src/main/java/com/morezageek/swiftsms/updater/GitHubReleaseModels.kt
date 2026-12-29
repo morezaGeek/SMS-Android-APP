@@ -32,6 +32,26 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v103Notes = if (isPersian) {
+            """
+            ### رفع باگ‌ها و بهبود سرعت نسخه ۱.۰.۳
+            - رفع باگ نمایش لحظه‌ای پیام‌های گفتگوی قبلی هنگام باز کردن یک چت جدید (کش اختصاصی و تفکیک وضعیت هر گفتگو)
+            - حذف تاخیر و باگ انتقال به اسپم/مسدود: فیلترسازی فوری در حافظه (۰ میلی‌ثانیه بدون کوئری مجدد کل پیامک‌ها)
+            - نمایش برچسب سیم‌کارت فقط در داخل پیام‌های چت (حذف از لیست بیرونی گفتگوها برای ظاهر تمیزتر و خلوت‌تر)
+            - ثابت کردن پیش‌نمایش زنده (Pinned Live Preview) در بالای صفحه تنظیمات ظاهر تا هنگام تغییر استایل حباب، تراکم لیست و آواتار در پایین صفحه، نتیجه را لحظه‌ای ببینید
+            - امکان کلیک روی لینک‌ها درون پیامک‌ها و باز شدن مستقیم در مرورگر پیش‌فرض سیستم (بدون مرورگر داخلی)
+            """.trimIndent()
+        } else {
+            """
+            ### Bug Fixes & Speed Improvements in v1.0.3
+            - Fixed stale chat flash bug where opening a new conversation briefly displayed the previously viewed thread
+            - Eliminated Mark as Spam / Block delay with instant in-memory optimistic filtering (0ms response without re-querying all SMS from storage)
+            - Cleaner conversation list: SIM card badge is now shown strictly inside chat messages instead of cluttering the outer conversation list
+            - Pinned Live Preview in Appearance Settings showing both a conversation list row and chat bubbles so Bubble Style, List Density, Avatars, Font, and Theme changes stay visible live while scrolling
+            - Clickable links in SMS messages that open directly in Android's default external browser
+            """.trimIndent()
+        }
+
         val v102Notes = if (isPersian) {
             """
             ### بهبود آپدیت درون‌برنامه‌ای و امضای دائمی نسخه ۱.۰.۲
@@ -97,6 +117,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.3",
+                title = if (isPersian) "نسخه ۱.۰.۳ — رفع باگ چت، اسپم فوری و پیش‌نمایش ثابت" else "v1.0.3 — Instant Spam, Chat Flash Fix & Pinned Preview",
+                body = v103Notes,
+                publishedAt = "2026-12-29",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.3",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.2",
                 title = if (isPersian) "نسخه ۱.۰.۲ — رفع خطای دانلود آپدیت و امضای دائمی" else "v1.0.2 — Updater HTTP 400 Fix & Persistent Signing",
