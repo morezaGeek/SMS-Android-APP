@@ -32,6 +32,22 @@ sealed interface UpdateStatus {
 
 object LocalChangelogData {
     fun getBundledReleases(isPersian: Boolean): List<GitHubReleaseInfo> {
+        val v109Notes = if (isPersian) {
+            """
+            ### رفع باگ نمایش لحظه‌ای «Failed» هنگام ارسال پیامک و روشن‌تر شدن متون تم‌های دارک در نسخه ۱.۰.۹
+            - **رفع ریشه‌ای باگ «اول Failed می‌زند بعد دو تیک Delivered می‌شود»**: در `SmsStatusReceiver` مقدار `resultCode` بعد از `goAsync()` خوانده می‌شد که در اندروید همیشه `0` (`RESULT_CANCELED`) برمی‌گرداند و باعث می‌شد هر پیامک ارسالی تا رسیدن گزارش تحویل به اشتباه `Failed` نمایش داده شود! حالا `resultCode` پیش از `goAsync()` ثبت می‌شود تا وضعیت ارسال به‌درستی `در حال ارسال (🕒) ← ارسال شد (✓) ← تحویل شد (✓✓)` نمایش داده شود
+            - **روشن‌تر و خواناتر شدن نوشته‌ها در تم‌های Dark و AMOLED**: افزایش روشنایی و کنتراست متن‌های اصلی (`onSurface`) و متن‌های فرعی (`onSurfaceVariant` شامل پیش‌نمایش پیام‌ها در صفحه اصلی، ساعت‌ها، زیرعنوان شماره مخاطب و متن‌های تنظیمات) در تمام تم‌های تیره و AMOLED و حذف کدرشدگی (alpha) اضافه از لیست گفتگوها
+            - **خوانایی بهتر برچسب سیم‌کارت (`1`/`2`) و آواتارها در حالت دارک**: استفاده از رنگ‌های روشن‌تر و واضح‌تر برای برچسب سیم‌کارت و آواتارها روی پس‌زمینه مشکی AMOLED و تم‌های تیره
+            """.trimIndent()
+        } else {
+            """
+            ### Fixed False "Failed" Flash on Send & Brighter Dark/AMOLED Typography in v1.0.9
+            - **Fixed Outgoing SMS Showing "Failed" Before "✓✓ Delivered"**: Captured `BroadcastReceiver.resultCode` *before* calling `goAsync()` in `SmsStatusReceiver` (calling `resultCode` after `goAsync()` always returned `0` / `RESULT_CANCELED` on Android!), so sent messages now transition cleanly `Sending (🕒) → Sent (✓) → Delivered (✓✓)`
+            - **Brighter, Crisper Text in Dark & AMOLED Themes**: Boosted `onBackground`, `onSurface`, `onSurfaceVariant`, and `onSecondaryContainer` across all Dark, AMOLED, and Dynamic Dark palettes, and removed extra alpha dimming on conversation previews, timestamps, and menu icons
+            - **Clearer SIM Badges & Avatars on Dark Surfaces**: Added dark-mode-aware brighter colors for `SimBadgeChip` (`1`/`2`) and `AvatarCircle` on dark and pure-black AMOLED screens
+            """.trimIndent()
+        }
+
         val v108Notes = if (isPersian) {
             """
             ### رفع ریشه‌ای تاخیر ۴ ثانیه‌ای، رفرش نشدن چت و صفحه سفید هنگام کلیک روی نوتیفیکیشن در نسخه ۱.۰.۸
@@ -215,6 +231,17 @@ object LocalChangelogData {
         }
 
         return listOf(
+            GitHubReleaseInfo(
+                tagName = "v1.0.9",
+                title = if (isPersian) "نسخه ۱.۰.۹ — رفع باگ Failed هنگام ارسال و روشن‌تر شدن متون تم‌های دارک" else "v1.0.9 — Fixed False Failed Flash on Send & Brighter Dark/AMOLED Text",
+                body = v109Notes,
+                publishedAt = "2026-12-30",
+                htmlUrl = "https://github.com/morezaGeek/SMS-Android-APP/releases/tag/v1.0.9",
+                apkDownloadUrl = null,
+                apkFileName = null,
+                apkSizeBytes = 0L,
+                isLocalFallback = true
+            ),
             GitHubReleaseInfo(
                 tagName = "v1.0.8",
                 title = if (isPersian) "نسخه ۱.۰.۸ — رفع ریشه‌ای تاخیر ۴ ثانیه‌ای چت و صندوق ورودی (۰ میلی‌ثانیه!)" else "v1.0.8 — Root-Cause 0ms Incoming SMS Fix & 100x Faster Bulk Contacts Cache",

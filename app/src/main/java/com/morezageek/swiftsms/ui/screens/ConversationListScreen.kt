@@ -656,7 +656,7 @@ private fun ConversationRow(
                             Text(
                                 text = formattedDate,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (hasUnread) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                                color = if (hasUnread) scheme.primary else scheme.onSurfaceVariant,
                                 fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.Medium
                             )
                             if (hasUnread) {
@@ -686,7 +686,7 @@ private fun ConversationRow(
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = if (hasUnread) FontWeight.Medium else FontWeight.Normal
                         ),
-                        color = if (hasUnread) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.76f),
+                        color = if (hasUnread) scheme.onSurface else scheme.onSurfaceVariant,
                         maxLines = if (settings.listDensity == ListDensity.COMPACT) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                         autoRtl = true,
@@ -714,7 +714,7 @@ private fun ConversationRow(
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
                             contentDescription = null,
-                            tint = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            tint = scheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp)
                         )
                     }

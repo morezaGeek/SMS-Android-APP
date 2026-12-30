@@ -284,18 +284,32 @@ private fun buildColorScheme(
         }
     }
 
-    return if (darkTheme && amoled) {
+    val brightDarkTextBase = if (darkTheme) {
         base.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceContainerLow = Color(0xFF0A0A0D),
-            surfaceContainer = Color(0xFF121318),
-            surfaceContainerHigh = Color(0xFF1C1E26),
-            surfaceVariant = Color(0xFF1F212B),
-            outlineVariant = Color(0xFF2E313D)
+            onBackground = Color(0xFFF5F8FC),
+            onSurface = Color(0xFFF5F8FC),
+            onSurfaceVariant = Color(0xFFD5DEE8),
+            onSecondaryContainer = Color(0xFFECF3FA)
         )
     } else {
         base
+    }
+
+    return if (darkTheme && amoled) {
+        brightDarkTextBase.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLow = Color(0xFF0A0A0D),
+            surfaceContainer = Color(0xFF13151B),
+            surfaceContainerHigh = Color(0xFF1E212B),
+            surfaceVariant = Color(0xFF212430),
+            outlineVariant = Color(0xFF323644),
+            onBackground = Color(0xFFF7FAFF),
+            onSurface = Color(0xFFF7FAFF),
+            onSurfaceVariant = Color(0xFFD9E2EC)
+        )
+    } else {
+        brightDarkTextBase
     }
 }
 

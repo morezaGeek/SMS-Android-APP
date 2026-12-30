@@ -18,13 +18,17 @@ class SmsStatusReceiver : BroadcastReceiver() {
         if (smsId <= 0L) return
 
         val app = context.applicationContext as? SwiftSmsApplication ?: return
+        // CRITICAL: Capture resultCode BEFORE goAsync()! BroadcastReceiver.goAsync() clears
+        // mPendingResult, which causes subsequent calls to `resultCode` to always return 0 (RESULT_CANCELED),
+        // falsely marking every sent SMS as Failed until the delivery report arrives.
+        val capturedResultCode = resultCode
         val pendingResult = goAsync()
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 when (intent.action) {
                     ACTION_SMS_SENT -> {
-                        if (resultCode == Activity.RESULT_OK) {
+                        if (capturedResultCode == Activity.RESULT_OK) {
                             // Update type to SENT without overwriting status so STATUS_PENDING
                             // (or already-received STATUS_COMPLETE) is preserved.
                             app.smsRepository.updateMessageTypeAndStatus(
@@ -59,7 +63,7 @@ class SmsStatusReceiver : BroadcastReceiver() {
                         val mappedStatus = mapDeliveryStatus(
                             rawStatus = rawStatus,
                             format = format,
-                            resultCode = resultCode
+                            resultCode = capturedResultCode
                         )
                         app.smsRepository.updateMessageTypeAndStatus(
                             smsId = smsId,

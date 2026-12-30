@@ -2,6 +2,15 @@
 
 All notable changes to **SwiftSMS** are documented in this file and displayed in the in-app **Changelog** screen.
 
+## [v1.0.9] - 2026-12-30
+
+### Fixed False "Failed" Flash Before "Delivered" & Brighter Dark/AMOLED Text
+- **Fixed Outgoing SMS Showing "Failed" Before Turning "✓✓ Delivered"**: In `SmsStatusReceiver`, `resultCode` was previously read *after* calling `goAsync()`, which clears Android's `BroadcastReceiver.mPendingResult` and causes `resultCode` to always return `0` (`RESULT_CANCELED`). Capturing `resultCode` *before* `goAsync()` fixes both `ACTION_SMS_SENT` and fallback `ACTION_SMS_DELIVERED` so sent messages transition cleanly `Sending (🕒) → Sent (✓) → Delivered (✓✓)`.
+- **Brighter, Easier-to-Read Text in Dark & AMOLED Themes**:
+  - Boosted `onBackground`, `onSurface`, `onSurfaceVariant`, and `onSecondaryContainer` across all Dark, AMOLED, and Dynamic Dark color schemes.
+  - Removed extra alpha dimming on conversation preview snippets, timestamps, and trailing menu icons in `ConversationListScreen`.
+  - Upgraded `SimBadgeChip` (`1`/`2`) and `AvatarCircle` with high-contrast dark-mode tints so they pop cleanly against dark and pure-black AMOLED surfaces.
+
 ## [v1.0.8] - 2026-12-29
 
 ### Root-Cause Fix for Live SMS Refresh, 4-Second Delay & Blank White Notification Screen

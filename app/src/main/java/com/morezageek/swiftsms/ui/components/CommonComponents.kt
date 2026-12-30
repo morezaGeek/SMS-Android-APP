@@ -89,17 +89,25 @@ fun AvatarCircle(
 ) {
     val seed = (address.ifBlank { displayName }).hashCode().absoluteValue
     val bgColor = avatarPalette[seed % avatarPalette.size]
+    val isDarkSurface = MaterialTheme.colorScheme.background.red * 0.299f +
+        MaterialTheme.colorScheme.background.green * 0.587f +
+        MaterialTheme.colorScheme.background.blue * 0.114f < 0.5f
+    val fgColor = if (isDarkSurface) {
+        androidx.compose.ui.graphics.lerp(bgColor, Color.White, 0.32f)
+    } else {
+        bgColor
+    }
     val firstChar = displayName.trim().firstOrNull { it.isLetter() }?.uppercaseChar()?.toString()
 
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(bgColor.copy(alpha = 0.20f))
+            .background(bgColor.copy(alpha = if (isDarkSurface) 0.24f else 0.18f))
             .then(
                 Modifier.drawBehind {
                     drawCircle(
-                        color = bgColor.copy(alpha = 0.32f),
+                        color = fgColor.copy(alpha = if (isDarkSurface) 0.42f else 0.32f),
                         radius = size.toPx() / 2f - 0.75.dp.toPx(),
                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
                     )
@@ -112,13 +120,13 @@ fun AvatarCircle(
                 text = firstChar,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = bgColor
+                color = fgColor
             )
         } else {
             Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = null,
-                tint = bgColor,
+                tint = fgColor,
                 modifier = Modifier.size(size * 0.52f)
             )
         }
@@ -136,7 +144,14 @@ fun SimBadgeChip(
 ) {
     if (simSlot == null) return
     val isSim1 = simSlot == 1
-    val badgeColor = if (isSim1) Color(0xFF0D8A6A) else Color(0xFF7A4CE0)
+    val isDarkSurface = MaterialTheme.colorScheme.background.red * 0.299f +
+        MaterialTheme.colorScheme.background.green * 0.587f +
+        MaterialTheme.colorScheme.background.blue * 0.114f < 0.5f
+    val badgeColor = if (isDarkSurface) {
+        if (isSim1) Color(0xFF4EE4B8) else Color(0xFFB79CFF)
+    } else {
+        if (isSim1) Color(0xFF0D8A6A) else Color(0xFF7A4CE0)
+    }
     val label = if (compactNumberOnly) {
         simSlot.toString()
     } else {
@@ -154,7 +169,7 @@ fun SimBadgeChip(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(6.dp),
-        color = badgeColor.copy(alpha = 0.14f)
+        color = badgeColor.copy(alpha = if (isDarkSurface) 0.18f else 0.14f)
     ) {
         Row(
             modifier = Modifier.padding(
